@@ -1,7 +1,7 @@
 {
   "designSchemaVersion": 1,
   "id": "github-incident-marker",
-  "status": "implementation specification for #37; procedural, drawn natively; not a v1 pack manifest",
+  "status": "implementation specification for #37, ambient motion for #179; procedural, drawn natively; not a v1 pack manifest",
   "canvas": {
     "size": [
       256,
@@ -260,18 +260,18 @@
       "waveOffset": 0.5,
       "waves": [
         {
-          "periodS": 0.42,
+          "periodS": 0.6,
           "amp": 0.35,
           "phaseMul": 1
         },
         {
-          "periodS": 0.61,
+          "periodS": 0.8,
           "amp": 0.15,
           "phaseMul": 2
         }
       ],
       "leanUnits": 6,
-      "leanPeriodS": 0.9,
+      "leanPeriodS": 1.2,
       "note": "wave = waveOffset + sum(amp*sin(2pi*(t/periodS + phaseMul*phase))); height = h*(heightBase + heightAmp*wave); lean = leanUnits*sin(2pi*(t/leanPeriodS + phase)); shape motion only, no color or alpha change"
     },
     "maxTip": {
@@ -418,7 +418,7 @@
     "fadeInMs": 300,
     "settleMs": 600,
     "fps": 30,
-    "idleFps": "static marker needs no ticks; redraw only on state, size or appearance change",
+    "idleFps": "#179: between bursts the marker runs the ambient loop (ambient.fps) while it is visible and motion is allowed; the static frame needs no ticks",
     "burstTriggers": [
       "new unresolved incident id (fresh, confirmed)",
       "upward tier change of a known open incident: minor->major, minor->critical, major->critical; once per tier reached per incident id"
@@ -431,7 +431,7 @@
       "noncomparable reconnect",
       "unchanged poll"
     ],
-    "settle": "crossfade animated -> static over settleMs",
+    "settle": "#179: the last settleMs of a burst eases its parameters into the ambient loop (ambient.join); it crossfades to the static frame only when motion is not allowed",
     "suppression": "Reduce Motion (system or app), quiet hours, snooze: draw the static frame immediately; mid-burst they cancel the burst and switch to static without a crossfade; the marker stays visible",
     "gestureInteraction": "the burst does not trigger the #29 mascot gesture and runs independently of it",
     "fadeInCurve": [
@@ -456,6 +456,100 @@
     "flameLean": 0,
     "sirenGlow": true,
     "smokeAlphaScale": 0.8
+  },
+  "ambient": {
+    "status": "#179: continuous motion between bursts while an incident shows, the pet is visible and motion is allowed; the burst parameters above are unchanged",
+    "fps": 10,
+    "loopMs": 2400,
+    "clock": "t = seconds since the ambient origin: the burst start when the incident has had a burst while shown, otherwise the moment ambient began (baseline, resume from suppression, reveal). Every ambient period divides loopMs, so ambient(t) == ambient(t + loopMs)",
+    "runsWhen": "marker shown AND not Reduce Motion (system or app) AND alerts allowed (not quiet hours or snooze) AND the mascot panel is visible: not hidden, occlusionState contains .visible, screens awake, session active",
+    "beaconSweep": {
+      "periodMs": 2400,
+      "alpha": 0.38,
+      "direction": "clockwise",
+      "startAngleDeg": -90,
+      "afterBurstOffsetDeg": 45,
+      "note": "angle = startAngleDeg + 360*t/periodMs with no burst; after a burst the angle is the integral of angular speed (burst 360/1.2 s, eased linearly to 360/2.4 s over settleMs), which equals afterBurstOffsetDeg + 360*t/periodMs for t >= burstMs (t since burst start); no angle ever jumps"
+    },
+    "siren": {
+      "pulse": "p = 0.5 + 0.5*cos(radians(sweepAngle - peakAngleDeg)); one pulse per sweep turn, in the burst and in ambient; the static frame keeps siren.glow unchanged",
+      "peakAngleDeg": -90,
+      "glowAlpha": [
+        0.42,
+        0.72
+      ],
+      "glowRadius": [
+        30,
+        38
+      ],
+      "lamp": {
+        "token": "incident.siren.gloss",
+        "center": [
+          28,
+          212
+        ],
+        "radius": 13,
+        "alpha": [
+          0.0,
+          0.3
+        ],
+        "softEdgeStart": 0.2,
+        "clip": "siren.dome",
+        "note": "a radial highlight inside the dome, drawn after the dome gradient and before the gloss ellipse; alpha = lerp(alpha[0], alpha[1], p)"
+      }
+    },
+    "flames": {
+      "heightBase": 0.8,
+      "heightAmp": 0.2,
+      "waveOffset": 0.5,
+      "waves": [
+        {
+          "periodS": 0.6,
+          "amp": 0.3,
+          "phaseMul": 1
+        },
+        {
+          "periodS": 0.8,
+          "amp": 0.2,
+          "phaseMul": 2
+        }
+      ],
+      "leanUnits": 7,
+      "leanPeriodS": 1.2,
+      "nestedPhaseLag": {
+        "incident.flame.outer": 0.0,
+        "incident.flame.mid": 0.12,
+        "incident.flame.core": 0.24
+      },
+      "note": "same formula as flames.flicker with the tongue phase replaced by phase + nestedPhaseLag[token] for that nested layer, so the inner flames move inside the outer one. Peak factor heightBase + heightAmp*(waveOffset + sum|amp|) = 1.0, the same as the burst, so flames.maxTip holds. Shape motion only: colours and alpha stay constant"
+    },
+    "smoke": {
+      "alphaInFraction": 0.15,
+      "note": "the burst's puff stream (lifeMs, staggerMs, countPerEmitter, radius, curve, emitters) runs on into ambient; in the burst and in ambient each puff's alpha rises linearly from 0 over the first alphaInFraction of its life, then follows smoke.alphaScale, so puffs never pop in"
+    },
+    "sizeOverrides": {
+      "64": {
+        "leanUnits": 10
+      }
+    },
+    "join": {
+      "burstToAmbient": "the last settleMs of a burst lerps every parameter from its burst value to its ambient value with weight w = (elapsed - (burstMs - settleMs)) / settleMs (flame height and lean per tongue and nested layer, nested lag, beacon alpha and angular speed, smoke alpha-in); no image crossfade, no snap",
+      "staticToAmbient": "when suppression ends (Reduce Motion off, quiet hours end) or the marker first shows at baseline, the static frame eases into ambient over settleMs by the same parameter lerp (weight runs from static to ambient); no fade-in, no burst",
+      "ambientToStatic": "Reduce Motion or quiet hours starting: draw the static frame immediately, no crossfade (as a burst is cancelled today)",
+      "hidden": "while the panel is hidden, occluded, the screens sleep or the session is inactive: no ambient ticks and no running animations; on reveal ambient resumes at the current t with no replay and no fade-in",
+      "burstTriggers": "unchanged (timing.burstTriggers, timing.silent); silent events now land in ambient instead of the static frame"
+    },
+    "accessibility": {
+      "maxFlashesPerS": 3,
+      "rule": "WCAG 2.3.1 general flash: a flash is a pair of opposing relative-luminance changes of at least 0.1 where the darker state is below 0.80. The mean luminance of every flashCellPt x flashCellPt square (on a half-cell grid) of the marker over the panel background may flash at most maxFlashesPerS times in any 1 s, over the burst at timing.fps and ambient at ambient.fps. Single-pixel counts are informational: a moving 1 pt edge is not a flash, and WCAG's own threshold is an area far larger than the whole marker",
+      "flashCellPt": 8
+    },
+    "cpu": {
+      "budgetOverBeta8IncidentPct": 25,
+      "baselineBuild": "8ef9580 (Beta 8)",
+      "rule": "ambient frames must not re-evaluate or invalidate the SwiftUI mascot scene; see incident-marker.md, CPU plan"
+    },
+    "burstChanges": "#179 retimed the burst flicker (flames.flicker) from 0.42/0.61 s waves and a 0.9 s lean to 0.6/0.8 s and 1.2 s, the same periods as ambient, so the burst stays within maxFlashesPerS and loops every loopMs too; amplitudes are unchanged. The siren pulse and the smoke alpha-in also apply during the burst"
   },
   "palette": {
     "light": {

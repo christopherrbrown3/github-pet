@@ -1,21 +1,63 @@
-Design previews of incident-marker.json drawn with CoreGraphics behind real mona-pet-v1 frames.
-Not native MascotView renders; labels (DEMO/count) are not drawn. Columns: static, burst 0.05/1.2/2.6 s (0.05 s is mid fade-in of a new incident). Rows: minor, major, critical.
-keep-out @64 minor: topmost marker row y=94 (band y<64) PASS over static + 180 burst frames
-keep-out @64 major: topmost marker row y=94 (band y<64) PASS over static + 180 burst frames
-keep-out @64 critical: topmost marker row y=70 (band y<64) PASS over static + 180 burst frames
-keep-out @128 minor: topmost marker row y=94 (band y<64) PASS over static + 180 burst frames
-keep-out @128 major: topmost marker row y=94 (band y<64) PASS over static + 180 burst frames
-keep-out @128 critical: topmost marker row y=70 (band y<64) PASS over static + 180 burst frames
-keep-out @256 minor: topmost marker row y=94 (band y<64) PASS over static + 180 burst frames
-keep-out @256 major: topmost marker row y=94 (band y<64) PASS over static + 180 burst frames
-keep-out @256 critical: topmost marker row y=70 (band y<64) PASS over static + 180 burst frames
-fade-in @128 minor: summed alpha at 0 / 150 / 300 ms = 0 / 606806 / 640052 PASS
-fade-in @128 major: summed alpha at 0 / 150 / 300 ms = 0 / 3304559 / 3326571 PASS
-fade-in @128 critical: summed alpha at 0 / 150 / 300 ms = 0 / 5659460 / 5852143 PASS
+Design previews of incident-marker.json drawn with CoreGraphics behind the real incident helmet loop (incident-idle).
+Not native MascotView renders; labels (DEMO/count) are not drawn.
+incident-<size>-<appearance>.png: rows minor, major, critical; columns static, burst 0.05 s (mid fade-in), burst 1.2 s, ambient 0.6 s, ambient 1.8 s.
+ambient-<size>-<appearance>.gif: one 2.4 s ambient loop at 10 fps, tiers left to right (256 pt at 1x). join-128-light.gif: a new incident's 6 s burst (shown at 15 fps), then one ambient loop.
+incident-64-light.png 1120x588
+ambient-64-light.gif 672x196, 24 frames, 144 KiB
+incident-64-dark.png 1120x588
+ambient-64-dark.gif 672x196, 24 frames, 142 KiB
+incident-128-light.png 1440x996
+ambient-128-light.gif 864x332, 24 frames, 436 KiB
+incident-128-dark.png 1440x996
+ambient-128-dark.gif 864x332, 24 frames, 435 KiB
+incident-256-light.png 2720x1734
+ambient-256-light.gif 816x289, 24 frames, 421 KiB
+incident-256-dark.png 2720x1734
+ambient-256-dark.gif 816x289, 24 frames, 419 KiB
+incident-128-light-keepout.png 1440x996
+join-128-light.gif 864x332, 114 frames, 1809 KiB
+ambient-128-light-little-chris.gif 864x332, 24 frames, 441 KiB
+ambient-128-dark-little-chris.gif 864x332, 24 frames, 454 KiB
+keep-out @64 minor: topmost marker row y=94 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @64 major: topmost marker row y=94 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @64 critical: topmost marker row y=70 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @128 minor: topmost marker row y=94 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @128 major: topmost marker row y=94 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @128 critical: topmost marker row y=70 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @256 minor: topmost marker row y=94 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @256 major: topmost marker row y=94 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+keep-out @256 critical: topmost marker row y=70 (band y<64) PASS over 397 frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)
+fade-in @128 minor: coverage vs full opacity at 0 / 150 / 300 ms = 0.000 / 0.947 / 1.000 PASS
+fade-in @128 major: coverage vs full opacity at 0 / 150 / 300 ms = 0.000 / 0.952 / 1.000 PASS
+fade-in @128 critical: coverage vs full opacity at 0 / 150 / 300 ms = 0.000 / 0.953 / 1.000 PASS
 siren svg vs json: 8/8 attributes agree PASS
-flame tips @64 major: analytic min y=142.00 sampled min y=142.00 (maxTip majorMinY 142) PASS
-flame tips @64 critical: analytic min y=88.00 sampled min y=88.00 (maxTip criticalMinY 88) PASS
-flame tips @128 major: analytic min y=142.00 sampled min y=142.00 (maxTip majorMinY 142) PASS
-flame tips @128 critical: analytic min y=88.00 sampled min y=88.00 (maxTip criticalMinY 88) PASS
-flame tips @256 major: analytic min y=142.00 sampled min y=142.00 (maxTip majorMinY 142) PASS
-flame tips @256 critical: analytic min y=88.00 sampled min y=88.00 (maxTip criticalMinY 88) PASS
+flame tips @64 major: analytic min y=142.00 sampled min y=142.02 (maxTip majorMinY 142; burst, settle and ambient) PASS
+flame tips @64 critical: analytic min y=88.00 sampled min y=88.03 (maxTip criticalMinY 88; burst, settle and ambient) PASS
+flame tips @128 major: analytic min y=142.00 sampled min y=142.02 (maxTip majorMinY 142; burst, settle and ambient) PASS
+flame tips @128 critical: analytic min y=88.00 sampled min y=88.03 (maxTip criticalMinY 88; burst, settle and ambient) PASS
+flame tips @256 major: analytic min y=142.00 sampled min y=142.02 (maxTip majorMinY 142; burst, settle and ambient) PASS
+flame tips @256 critical: analytic min y=88.00 sampled min y=88.03 (maxTip criticalMinY 88; burst, settle and ambient) PASS
+ambient loop seam @128 minor: largest channel difference between t and t+2400 ms = 0 PASS
+ambient loop seam @128 major: largest channel difference between t and t+2400 ms = 0 PASS
+ambient loop seam @128 critical: largest channel difference between t and t+2400 ms = 0 PASS
+burst to ambient join @128 minor: largest frame change in settle 48018 vs steady burst 226421 PASS
+burst to ambient join @128 major: largest frame change in settle 185807 vs steady burst 329122 PASS
+burst to ambient join @128 critical: largest frame change in settle 319738 vs steady burst 365630 PASS
+flashes @64 light minor: burst+ambient 1/s (single pixel 2/s), ambient 1/s (single pixel 1/s) per 8 pt cell, limit 3/s PASS
+flashes @64 light major: burst+ambient 2/s (single pixel 4/s), ambient 2/s (single pixel 3/s) per 8 pt cell, limit 3/s PASS
+flashes @64 light critical: burst+ambient 2/s (single pixel 4/s), ambient 2/s (single pixel 3/s) per 8 pt cell, limit 3/s PASS
+flashes @64 dark minor: burst+ambient 0/s (single pixel 1/s), ambient 0/s (single pixel 0/s) per 8 pt cell, limit 3/s PASS
+flashes @64 dark major: burst+ambient 1/s (single pixel 2/s), ambient 0/s (single pixel 2/s) per 8 pt cell, limit 3/s PASS
+flashes @64 dark critical: burst+ambient 1/s (single pixel 4/s), ambient 1/s (single pixel 4/s) per 8 pt cell, limit 3/s PASS
+flashes @128 light minor: burst+ambient 1/s (single pixel 2/s), ambient 1/s (single pixel 1/s) per 8 pt cell, limit 3/s PASS
+flashes @128 light major: burst+ambient 2/s (single pixel 4/s), ambient 2/s (single pixel 3/s) per 8 pt cell, limit 3/s PASS
+flashes @128 light critical: burst+ambient 3/s (single pixel 4/s), ambient 2/s (single pixel 4/s) per 8 pt cell, limit 3/s PASS
+flashes @128 dark minor: burst+ambient 0/s (single pixel 1/s), ambient 0/s (single pixel 0/s) per 8 pt cell, limit 3/s PASS
+flashes @128 dark major: burst+ambient 2/s (single pixel 2/s), ambient 2/s (single pixel 2/s) per 8 pt cell, limit 3/s PASS
+flashes @128 dark critical: burst+ambient 2/s (single pixel 4/s), ambient 2/s (single pixel 4/s) per 8 pt cell, limit 3/s PASS
+flashes @256 light minor: burst+ambient 2/s (single pixel 2/s), ambient 1/s (single pixel 1/s) per 8 pt cell, limit 3/s PASS
+flashes @256 light major: burst+ambient 2/s (single pixel 4/s), ambient 2/s (single pixel 3/s) per 8 pt cell, limit 3/s PASS
+flashes @256 light critical: burst+ambient 3/s (single pixel 4/s), ambient 3/s (single pixel 4/s) per 8 pt cell, limit 3/s PASS
+flashes @256 dark minor: burst+ambient 0/s (single pixel 1/s), ambient 0/s (single pixel 0/s) per 8 pt cell, limit 3/s PASS
+flashes @256 dark major: burst+ambient 2/s (single pixel 3/s), ambient 2/s (single pixel 3/s) per 8 pt cell, limit 3/s PASS
+flashes @256 dark critical: burst+ambient 2/s (single pixel 5/s), ambient 2/s (single pixel 4/s) per 8 pt cell, limit 3/s PASS
