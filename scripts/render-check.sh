@@ -266,7 +266,7 @@ else echo "FAIL Little Chris incident marker vs labels:"; printf '%s\n' "$chris_
 # D1 (#37 review): at 64 pt the outer tongues reach into the panel gutters instead of being cut at the art square.
 if (( $(grep -cE '^incident marker @64 [12]x: .* gutter-pixels=[1-9]' "$report") == 2 )); then echo "ok   incident marker uses the 64 pt gutters (no hard clip at the art edge)"
 else echo "FAIL incident marker clipped to the 64 pt art square"; failures=$((failures + 1)); fi
-if (( $(grep -cE '^incident renders @[0-9]+: 24 PNGs' "$report") == 3 )); then echo "ok   incident renders for design (72 PNGs)"
+if (( $(grep -cE '^incident renders @[0-9]+: 30 PNGs' "$report") == 3 )); then echo "ok   incident renders for design (90 PNGs)"
 else echo "FAIL incident renders missing"; failures=$((failures + 1)); fi
 check_in 11-gh-override "live status offline in snapshots" '^service=GitHub status unavailable: live status disabled in snapshot mode incident-rows=0'
 check_in 11-gh-override "missing gh is not demo"    '^menu-bar AX: GitHub Pet, count unknown, GitHub CLI not found'

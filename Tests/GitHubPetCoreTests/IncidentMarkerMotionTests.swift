@@ -45,8 +45,13 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
         var d = driver()
         let burst = d.incidentEvent(fromTier: nil, now: t0)
         #expect(burst)
-        #expect(close(d.motion(at: t0 + 2, tier: .critical), .burst(age: 2, u0: 0, fading: all)))
-        #expect(close(d.motion(at: t0 + 6, tier: .critical), .ambient(u: 6)), "the burst hands over to ambient at 6 s")
+        // The burst starts one ambient keyframe ahead (prepared first, no fade-in frame skipped).
+        #expect(d.burst?.start == t0 + 0.1)
+        #expect(close(d.motion(at: t0 + 0.05, tier: .critical), .burst(age: -0.05, u0: 0.1, fading: all)), "pending")
+        #expect(IncidentMarker.params(tier: .critical, artSide: 128, motion: d.motion(at: t0 + 0.05, tier: .critical)!).opacity(.siren) == 0,
+                "nothing shows before the fade-in")
+        #expect(close(d.motion(at: t0 + 2, tier: .critical), .burst(age: 1.9, u0: 0.1, fading: all)))
+        #expect(close(d.motion(at: t0 + 6.1, tier: .critical), .ambient(u: 6.1)), "the burst hands over to ambient after 6 s")
         // Unchanged polls and ticks never reset the epoch or replay.
         d.recompute(shown: true, visible: true, suppressed: false, now: t0 + 9)
         #expect(close(d.motion(at: t0 + 9, tier: .critical), .ambient(u: 9)))
@@ -55,7 +60,9 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
     @Test func tierRiseBurstsAtTheCurrentModelTimeAndFadesOnlyNewLayers() {
         var d = driver()
         d.incidentEvent(fromTier: .major, now: t0 + 3.37)
-        #expect(close(d.motion(at: t0 + 4, tier: .critical), .burst(age: 4 - 3.37, u0: 3.37, fading: [.smoke])))
+        // Starts on the next ambient keyframe at least 0.1 s ahead: u0 = 3.5 (on the grid, no step).
+        #expect(close(d.motion(at: t0 + 3.4, tier: .critical), .burst(age: -0.1, u0: 3.5, fading: [.smoke])))
+        #expect(close(d.motion(at: t0 + 4, tier: .critical), .burst(age: 0.5, u0: 3.5, fading: [.smoke])))
         #expect(d.fading(d.burst!, tier: .critical) == [.smoke])
         #expect(d.fading(IncidentMarker.Burst(start: t0, fromTier: .minor), tier: .major) == [.flames])
     }
@@ -132,7 +139,7 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
         d.recompute(shown: true, visible: true, suppressed: false, now: t0 + 5)
         d.incidentEvent(fromTier: .major, now: t0 + 5.2)
         #expect(d.entryStart == nil)
-        if case .burst(_, let u0, _) = d.motion(at: t0 + 5.3, tier: .critical) { #expect(abs(u0 - 2.5) < 1e-9) }
+        if case .burst(_, let u0, _) = d.motion(at: t0 + 5.3, tier: .critical) { #expect(abs(u0 - 2.6) < 1e-9) }
         else { Issue.record("expected the burst") }
     }
 }

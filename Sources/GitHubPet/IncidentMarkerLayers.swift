@@ -203,7 +203,8 @@ final class IncidentMarkerLayers {
 
     /// A keyframe animation with explicit linear keyTimes k/(n−1). Ambient repeats, phased by beginTime and
     /// timeOffset; a one-shot holds its last value (no completion, no removal, no app work at the handoff).
-    private func keyframes(_ keyPath: String, _ values: [Any], duration: Double, repeating: Bool, fps: Float) -> CAKeyframeAnimation {
+    private func keyframes(_ keyPath: String, _ values: [Any], duration: Double, repeating: Bool, fps: Float,
+                           holdsFirst: Bool = false) -> CAKeyframeAnimation {
         let a = CAKeyframeAnimation(keyPath: keyPath)
         a.values = values
         a.keyTimes = (0..<values.count).map { NSNumber(value: Double($0) / Double(values.count - 1)) }
@@ -213,7 +214,7 @@ final class IncidentMarkerLayers {
             a.repeatCount = .infinity
         } else {
             a.isRemovedOnCompletion = false
-            a.fillMode = .forwards
+            a.fillMode = holdsFirst ? .both : .forwards
         }
         a.preferredFrameRateRange = fps >= 30 ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
                                               : CAFrameRateRange(minimum: 8, maximum: fps, preferred: fps)
@@ -236,28 +237,28 @@ final class IncidentMarkerLayers {
 
     /// Ambient from `startHost` (model time u there) on the fixed phase grid: beginTime = startHost (in layer
     /// time) and timeOffset = u mod loop. Queued in the future, it is inactive until startHost.
-    private func addAmbient(startHost: CFTimeInterval, u: Double, parts: [AmbientPart]) {
+    private func addAmbient(startHost: CFTimeInterval, u: Double, parts: [AmbientPart], key: String = "ambient") {
         let p = ambientParams, phase = Self.mod(u, loop), fps = Float(spec.ambient.fps)
         for part in parts {
             switch part {
             case .rotation:
                 add(keyframes("transform.rotation.z", p.map { $0.beaconAngle * .pi / 180 }, duration: loop, repeating: true, fps: fps),
-                    to: wedge, key: "ambient.rotation", startHost: startHost, phase: phase)
+                    to: wedge, key: "\(key).rotation", startHost: startHost, phase: phase)
             case .beaconAlpha:
                 add(keyframes("opacity", p.map { $0.beaconAlpha }, duration: loop, repeating: true, fps: fps),
-                    to: wedge, key: "ambient.opacity", startHost: startHost, phase: phase)
+                    to: wedge, key: "\(key).opacity", startHost: startHost, phase: phase)
             case .glowAndLamp:
                 add(keyframes("opacity", p.map { $0.glowAlpha }, duration: loop, repeating: true, fps: fps),
-                    to: glow, key: "ambient.opacity", startHost: startHost, phase: phase)
+                    to: glow, key: "\(key).opacity", startHost: startHost, phase: phase)
                 add(keyframes("transform.scale", p.map { $0.glowRadius / Self.glowRef }, duration: loop, repeating: true, fps: fps),
-                    to: glow, key: "ambient.scale", startHost: startHost, phase: phase)
+                    to: glow, key: "\(key).scale", startHost: startHost, phase: phase)
                 add(keyframes("opacity", p.map { $0.lampAlpha }, duration: loop, repeating: true, fps: fps),
-                    to: lamp, key: "ambient.opacity", startHost: startHost, phase: phase)
+                    to: lamp, key: "\(key).opacity", startHost: startHost, phase: phase)
             case .flames:
                 let paths = p.map(self.paths)
                 for (index, shape) in flames.enumerated() {
                     add(keyframes("path", paths.map { $0[index] }, duration: loop, repeating: true, fps: fps),
-                        to: shape, key: "ambient.path", startHost: startHost, phase: phase)
+                        to: shape, key: "\(key).path", startHost: startHost, phase: phase)
                 }
             case .puffs:
                 let life = spec.smoke.lifeMs / 1000
@@ -266,11 +267,11 @@ final class IncidentMarkerLayers {
                     let puffs = (0...n).map { IncidentMarker.streamPuff(emitter, age: Double($0) / Double(n), artSide: artSide, spec: spec) }
                     let puffPhase = Self.mod(u + offset, life)
                     add(keyframes("position", puffs.map { NSValue(point: CGPoint(x: $0.cx, y: $0.cy)) }, duration: life, repeating: true, fps: fps),
-                        to: layer, key: "ambient.position", startHost: startHost, phase: puffPhase)
+                        to: layer, key: "\(key).position", startHost: startHost, phase: puffPhase)
                     add(keyframes("transform.scale", puffs.map { $0.r / Self.puffRef }, duration: life, repeating: true, fps: fps),
-                        to: layer, key: "ambient.scale", startHost: startHost, phase: puffPhase)
+                        to: layer, key: "\(key).scale", startHost: startHost, phase: puffPhase)
                     add(keyframes("opacity", puffs.map { $0.alpha }, duration: life, repeating: true, fps: fps),
-                        to: layer, key: "ambient.opacity", startHost: startHost, phase: puffPhase)
+                        to: layer, key: "\(key).opacity", startHost: startHost, phase: puffPhase)
                 }
             }
         }
@@ -305,6 +306,8 @@ final class IncidentMarkerLayers {
             let p = samples(burstS).map {
                 IncidentMarker.params(tier: tier, artSide: artSide, motion: .burst(age: $0, u0: u0, fading: fading), spec: spec)
             }
+            // A pending burst (prepared ahead of its start): ambient plays until it starts.
+            if now < t0 { addAmbient(startHost: now, u: u, parts: [.beaconAlpha, .flames], key: "pending") }
             add(keyframes("opacity", p.map { $0.beaconAlpha }, duration: burstS, repeating: false, fps: 30),
                 to: wedge, key: "burst.opacity", startHost: t0, phase: 0)
             let paths = p.map(self.paths)
@@ -315,7 +318,8 @@ final class IncidentMarkerLayers {
             let fade = samples(fadeInS).map { IncidentMarker.Motion.burst(age: $0, u0: u0, fading: fading).state(spec).envelope }
             for layer in fading {
                 let group: Group = switch layer { case .beaconSweep: .beacon; case .smoke: .smoke; case .flames: .flames; case .siren: .siren }
-                add(keyframes("opacity", fade, duration: fadeInS, repeating: false, fps: 30),
+                // Held at 0 until the burst starts, so a fading layer never shows before its fade-in.
+                add(keyframes("opacity", fade, duration: fadeInS, repeating: false, fps: 30, holdsFirst: true),
                     to: groups[group]!, key: "burst.envelope", startHost: t0, phase: 0)
             }
             // The sweep angle, glow, lamp and smoke are the same in the burst as in ambient: one animation.

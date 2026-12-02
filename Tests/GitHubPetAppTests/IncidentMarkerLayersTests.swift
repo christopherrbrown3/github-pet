@@ -114,6 +114,27 @@ import Testing
         }
     }
 
+    /// A burst prepared ahead of its start (the driver's lead): ambient keeps playing and a fading layer
+    /// stays at 0 until the first fade-in frame, which is never skipped.
+    @Test func pendingBurstHoldsTheFadeInAndKeepsAmbient() {
+        let H = Self.H, t0 = H + 0.15, u0 = 3.5
+        let layers = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)
+        let s = Scrub(layers)
+        layers.install(.burst(start: t0, u0: u0, fading: [.smoke]), now: H, u: u0 - 0.15)
+        s.at(H + 0.05)
+        let smoke = layers.groups[.smoke]!
+        #expect((smoke.presentation() ?? smoke).opacity == 0)
+        let ambient = IncidentMarker.params(tier: .critical, artSide: 256, motion: .ambient(u: u0 - 0.1))
+        #expect(step(s.flamePoints(), layers.paths(ambient).flatMap { Self.points($0) }) < 0.02)
+        s.at(t0 - 1e-5)
+        let before = s.flamePoints()
+        s.at(t0 + 1e-5)
+        #expect(step(before, s.flamePoints()) < 0.02)
+        #expect((smoke.presentation() ?? smoke).opacity < 0.01, "the first fade-in frame plays")
+        s.at(t0 + 0.15)
+        #expect((smoke.presentation() ?? smoke).opacity > 0.3)
+    }
+
     @Test func entryStartsOnTheStaticFrame() {
         let H = Self.H
         let layers = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)

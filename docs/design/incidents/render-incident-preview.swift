@@ -790,10 +790,14 @@ func checkTierRiseSeam() {
             // On a tier rise the layers already shown stay opaque: compare at full envelope.
             var first = params(tier: tier, size: 256, motion: .burst(age: 0, u0: rise.u0))
             first.envelope = 1
+            // Only the flames and the sweep alpha hand over; sweep angle, glow, lamp and smoke run as one ambient
+            // animation through the burst in the native tree.
+            func handover(_ burst: Params, _ u: Double) -> Params { var p = burst; p.flames = onGrid(u).flames; return p }
+            let last = params(tier: tier, size: 256, motion: .burst(age: burstS, u0: rise.u0))
             let start = maxDifference(markerPixels(tier: tier, size: 256, params: first),
-                                      markerPixels(tier: tier, size: 256, params: onGrid(rise.u0)))
-            let end = maxDifference(markerPixels(tier: tier, size: 256, motion: .burst(age: burstS, u0: rise.u0)),
-                                    markerPixels(tier: tier, size: 256, params: onGrid(rise.u0 + burstS)))
+                                      markerPixels(tier: tier, size: 256, params: handover(first, rise.u0)))
+            let end = maxDifference(markerPixels(tier: tier, size: 256, params: last),
+                                    markerPixels(tier: tier, size: 256, params: handover(last, rise.u0 + burstS)))
             let pass = start <= 2 && end <= 2
             return "tier-rise seam @256 \(tier) u0 \(rise.u0): largest channel difference vs keyframed ambient at burst start \(start), end \(end) \(pass ? "PASS" : "FAIL")"
         }

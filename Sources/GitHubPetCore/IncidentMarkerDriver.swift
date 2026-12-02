@@ -62,14 +62,23 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
 
     /// A #11 incident event for the marker (a new incident, or the first rise to a tier). It bursts only
     /// while `animate` holds; otherwise it is recorded as seen by the caller and never bursts later.
+    ///
+    /// The burst starts on the first ambient keyframe at least `burstLead` ahead: the renderer prepares the
+    /// burst's keyframes before that instant, so no fade-in frame is skipped, and the burst starts on the
+    /// ambient keyframe grid, so it meets the ambient animation with no step.
     @discardableResult
     public mutating func incidentEvent(fromTier: IncidentMarker.Tier?, now: Date) -> Bool {
         guard eligibility == .animate else { return false }
         if epoch == nil { epoch = now }
-        burst = IncidentMarker.Burst(start: now, fromTier: fromTier)
+        let step = 1 / spec.ambient.fps, u = now.timeIntervalSince(epoch!)
+        let u0 = ((u + Self.burstLead) / step - 1e-9).rounded(.up) * step
+        burst = IncidentMarker.Burst(start: epoch!.addingTimeInterval(u0), fromTier: fromTier)
         entryStart = nil
         return true
     }
+
+    /// The least time between an event and its burst's first frame (one ambient keyframe).
+    public static let burstLead: TimeInterval = 0.1
 
     /// Model time at `date`, or nil while nothing is shown.
     public func u(at date: Date) -> Double? { epoch.map { date.timeIntervalSince($0) } }
@@ -80,6 +89,7 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
         guard let tier, eligibility != .notShown, let epoch else { return nil }
         guard eligibility == .animate else { return .still }
         let u = date.timeIntervalSince(epoch)
+        // A pending burst (age < 0) shows ambient with the layers it fades in still at opacity 0.
         if let burst, let age = burstAge(at: date) {
             return .burst(age: age, u0: burst.start.timeIntervalSince(epoch), fading: fading(burst, tier: tier))
         }
@@ -90,11 +100,11 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
         return .ambient(u: u)
     }
 
-    /// Seconds into a running burst, or nil.
+    /// Seconds into a pending (negative) or running burst, or nil.
     public func burstAge(at date: Date) -> Double? {
         guard eligibility == .animate, let burst else { return nil }
         let age = date.timeIntervalSince(burst.start)
-        return age >= 0 && age < spec.timing.burstMs / 1000 ? age : nil
+        return age < spec.timing.burstMs / 1000 ? age : nil
     }
 
     /// Layers not shown before the burst fade in; layers already shown stay fully opaque.

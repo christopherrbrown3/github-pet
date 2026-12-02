@@ -159,12 +159,15 @@ extension IncidentMarkerLayerView {
 
 extension IncidentMarker {
     /// Every instant the native mask checks for one tier (#179, Test matrix, Native mask): the static
-    /// frame; a new incident's burst and an entry at every 30 fps keyframe, then one ambient loop at every
-    /// 10 fps keyframe; and the instant halfway between each pair of keyframes, as Core Animation
-    /// interpolates it (each puff restarts at its own boundary, so a wrapping puff keeps its keyframe).
+    /// frame; a new incident's burst and an entry at every 30 fps keyframe; one ambient loop at every
+    /// 10 fps keyframe (every ambient phase: after a burst or an entry, ambient keyframes sit on the same
+    /// 0.1 s grid); and, for the entry and the loop, the instant halfway between keyframes, as Core
+    /// Animation interpolates it (each puff restarts at its own boundary, so a wrapping puff keeps its
+    /// keyframe). The burst's midpoints and 60 samples/s of every mode are checked geometrically in unit
+    /// tests (IncidentMarkerModelTests).
     static func maskSamples(tier: Tier, artSide: Double, spec: IncidentMarkerSpec = .standard) -> [Params] {
         let fps = spec.timing.fps, burst = spec.timing.burstMs / 1000, settle = spec.timing.settleMs / 1000
-        let step = 1 / spec.ambient.fps, loop = spec.ambient.loopMs / 1000, staticPhase = spec.ambient.staticPhaseMs / 1000
+        let step = 1 / spec.ambient.fps, loop = spec.ambient.loopMs / 1000
         let all = Set(Layer.allCases)
         func run(_ motions: [Motion]) -> [Params] {
             let keys = motions.map { params(tier: tier, artSide: artSide, motion: $0, spec: spec) }
@@ -178,8 +181,7 @@ extension IncidentMarker {
         let burstKeys = (0...Int(burst * fps)).map { Motion.burst(age: Double($0) / fps, u0: 0, fading: all) }
         let afterBurst = (0...Int((loop / step).rounded())).map { Motion.ambient(u: burst + Double($0) * step) }
         let entryKeys = (0...Int(settle * fps)).map { Motion.entry(age: Double($0) / fps) }
-        let afterEntry = (0...Int((loop / step).rounded())).map { Motion.ambient(u: staticPhase + settle + Double($0) * step) }
-        return [params(tier: tier, artSide: artSide, motion: .still, spec: spec)] + run(burstKeys) + run(afterBurst)
-            + run(entryKeys) + run(afterEntry)
+        return [params(tier: tier, artSide: artSide, motion: .still, spec: spec)]
+            + burstKeys.map { params(tier: tier, artSide: artSide, motion: $0, spec: spec) } + run(afterBurst) + run(entryKeys)
     }
 }

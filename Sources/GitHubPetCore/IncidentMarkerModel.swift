@@ -12,6 +12,7 @@ extension IncidentMarker {
         /// Ambient at model time u.
         case ambient(u: Double)
         /// A burst `age` s after it started at model time u0, fading in `fading`; past burstMs it is ambient.
+        /// Before it starts (age < 0) it is ambient with the fading layers at opacity 0.
         case burst(age: Double, u0: Double, fading: Set<Layer>)
         /// The static frame easing into ambient, `age` s after suppression ended; the epoch is re-seated so
         /// u = staticPhaseMs + age. Past settleMs it is ambient.

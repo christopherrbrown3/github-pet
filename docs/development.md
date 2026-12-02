@@ -203,7 +203,8 @@ missing, empty or invalid `AppIcon.icns`, a wrong `CFBundleIconFile` and `LSUIEl
   displays and system awake and the user session active (`MarkerVisibilityMonitor`); `suppressed` is
   effective Reduce Motion (system or app), quiet hours or snooze. Every trigger recomputes it from
   current state. While it holds the marker runs a 2.4 s ambient loop (10 fps keyframes). Each
-  incident event starts a 6 s burst on the ambient rhythm, only while `animate` holds; an event that
+  incident event starts a 6 s burst on the ambient rhythm, only while `animate` holds, on the first
+  ambient keyframe at least 0.1 s ahead (prepared before its first frame, so no fade-in frame is lost); an event that
   can't play is seen and never replayed. The first 300 ms fades in, by opacity only, the layers that
   were not showing before (all of them for a first incident; flames on minor → major; smoke on
   major → critical). The first and last 600 ms blend parameters from and to ambient, so a burst
