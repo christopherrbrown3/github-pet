@@ -170,7 +170,11 @@ private final class FrozenClock: @unchecked Sendable {
     @Test func simulatedLaunchesNeverPersistRealPreferences() async throws {
         // Every built-in runner scenario (PR A and PR B): privacy/motion/source toggles, scope
         // Apply, corrupt/seed/repair, account switches, editor and discovery steps, quit.
-        for name in QAScenarioRunner.builtInScenarios.keys.sorted() { _ = try await run(name) }
+        // incident-marker-frames reads no settings or model state (IncidentMarkerFramesTests) and needs the
+        // bundled packs, which a test bundle has no path to.
+        for name in QAScenarioRunner.builtInScenarios.keys.sorted() where QAScenarioRunner.incidentFrameScenarios[name] == nil {
+            _ = try await run(name)
+        }
 
         // The remaining write paths, on one simulated model, outside the runner.
         let budget = FrozenClock()

@@ -237,6 +237,22 @@ missing, empty or invalid `AppIcon.icns`, a wrong `CFBundleIconFile` and `LSUIEl
 - render-check writes `incident-<size>-<tier>-<static|burst-0.05s|burst-1.2s|ambient-0.6s|ambient-1.8s>[-dark].png`
   (90 files) for comparison with design's previews, and checks that no marker pixel lands in the
   keep-out band.
+- Native frames for flash checks (QA, dev builds only): the runner action `incident-marker-frames`
+  (`--simulate-monitoring-scope --qa-scenario <incident-marker-frames|path.json> --qa-output <dir>`;
+  keys `skin`, `size`, `appearance`, `tier`, `timeline` (`loop`, `join`, `entry`, `escalation`), each
+  `all` by default, `fps` 10–120 (30), `scale`, `layers` `composite|marker|both`) plays fixed timelines
+  through the driver and the live install path (`IncidentMarkerLayerView.play`, the tree rebuilt on a
+  tier change), freezes layer time and renders the presentation tree at k / fps. There is no screen
+  capture and no permission prompt, and it is refused under the production bundle ID. Timelines: the
+  ambient loop (`--loop` seam, each helmet frame held); a new incident's burst into two loops at three
+  helmet phases; the static → ambient entry; and an off-grid escalation: minor → major, then
+  major → critical mid-burst, a drop to major and a re-escalation. `step-NN-<label>-frames.json` lists
+  each case's frames, fps, panel points, pixels per point and the art origin. The frames are **sampled**
+  Core Animation, not the frames the desktop delivered, which are not measured. A test checks them
+  against the CoreGraphics model at the same instants. `scripts/incident-marker-frames.py --work <dir>`
+  exports every case and runs flash-check.swift (@082a488, area, on composites) and
+  `scripts/incident-marker-flash-cells.swift` (≤ 2/s per 8 pt cell, on marker-only frames, on the
+  design grid and on every cell placement).
 - Demo incident rows are shown but disabled ("No status page"); they open nothing.
 
 ### Settings
