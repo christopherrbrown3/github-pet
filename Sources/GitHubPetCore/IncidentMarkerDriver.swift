@@ -83,12 +83,21 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
         if let old = burst, let age = burstAge(at: now) {
             // Fade in everything either event had not shown yet (nil, nothing shown, is the lowest).
             let from = old.fromTier.flatMap { a in fromTier.map { min(a, $0) } }
-            // A blend still under way keeps going; otherwise the flames shown now are fromTier's.
+            // Carry the old blend only if the outgoing tier was displaying it.
             var flamesFrom = old.flamesFrom, blendStart = old.flamesBlendStart
-            let blending = blendStart.map { now.timeIntervalSince($0) < spec.timing.settleMs / 1000 } ?? false
-            if !blending, let fromTier, spec.layers(fromTier).flames != nil {
-                flamesFrom = fromTier
-                blendStart = now
+            let blending = if let fromTier, let flamesFrom, let blendStart {
+                fromTier > flamesFrom && now.timeIntervalSince(blendStart) < spec.timing.settleMs / 1000
+            } else {
+                false
+            }
+            if !blending {
+                if let fromTier, spec.layers(fromTier).flames != nil {
+                    flamesFrom = fromTier
+                    blendStart = now
+                } else {
+                    flamesFrom = nil
+                    blendStart = nil
+                }
             }
             if age < 0 {
                 burst = IncidentMarker.Burst(start: old.start, fromTier: from, fades: old.fades,

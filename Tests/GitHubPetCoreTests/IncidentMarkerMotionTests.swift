@@ -224,6 +224,15 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
             f.incidentEvent(fromTier: .critical, now: now + 0.2)
             #expect(f.burst?.flamesFrom == .major && f.burst?.flamesBlendStart == now)
             if case .burst(_, _, _, _, let rise) = e.motion(at: now + 0.2, tier: .major) { #expect(rise == nil) }
+            // A quick re-escalation after the drop must start from the major flames shown again.
+            let rerise = now + 0.3
+            let dropped = IncidentMarker.params(tier: .major, artSide: side, motion: e.motion(at: rerise, tier: .major)!)
+            e.incidentEvent(fromTier: .major, now: rerise)
+            let resumed = IncidentMarker.params(tier: .critical, artSide: side, motion: e.motion(at: rerise, tier: .critical)!)
+            #expect(e.burst?.flamesBlendStart == rerise)
+            let jump = zip(dropped.flames, resumed.flames).flatMap { zip($0, $1).map {
+                max(abs($0.height - $1.height), abs($0.lean - $1.lean), abs($0.halfWidth - $1.halfWidth)) } }.max() ?? .infinity
+            #expect(jump < 0.00001, "major's geometry at re-escalation, \(side)")
         }
     }
 
