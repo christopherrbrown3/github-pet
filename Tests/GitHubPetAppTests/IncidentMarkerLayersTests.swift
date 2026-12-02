@@ -135,6 +135,35 @@ import Testing
         #expect((smoke.presentation() ?? smoke).opacity > 0.3)
     }
 
+    /// A second event while a burst is pending or running (#179 review): the replacing install shows what
+    /// was on screen at that instant, with no opacity or flame snap, and keeps fading in what was fading.
+    @Test(arguments: [0.05, 0.25, 3.1, 5.8])
+    func replacingAPendingOrRunningBurstKeepsWhatIsShown(at: Double) {
+        let H = Self.H, m0 = Date(timeIntervalSinceReferenceDate: 1024)
+        let layers = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)
+        let s = Scrub(layers)
+        var driver = IncidentMarkerDriver()
+        driver.recompute(shown: true, visible: true, suppressed: false, now: m0)
+        driver.incidentEvent(fromTier: nil, now: m0)
+        IncidentMarkerLayerView.play(layers, driver: driver, tier: .critical, markerNow: m0, hostNow: H)
+        func shown() -> (flames: [CGPoint], opacities: [Float], beacon: Float) {
+            (s.flamePoints(), IncidentMarkerLayers.Group.allCases.map { (layers.groups[$0]!.presentation() ?? layers.groups[$0]!).opacity },
+             (layers.wedge.presentation() ?? layers.wedge).opacity)
+        }
+        s.at(H + at)
+        let before = shown()
+        // A new incident at the same tier: nothing new to fade in, so everything shown must carry over.
+        driver.incidentEvent(fromTier: .critical, now: m0 + at)
+        IncidentMarkerLayerView.play(layers, driver: driver, tier: .critical, markerNow: m0 + at, hostNow: H + at)
+        s.at(H + at)
+        let after = shown()
+        #expect(step(before.flames, after.flames) < 0.05, "flames at \(at) s")
+        for (a, b) in zip(before.opacities, after.opacities) { #expect(abs(a - b) < 0.003, "group opacity \(a) → \(b) at \(at) s") }
+        #expect(abs(before.beacon - after.beacon) < 0.003)
+        s.at(H + at + 0.5)
+        #expect(shown().opacities.allSatisfy { $0 > 0.997 }, "the carried fade-in completes")
+    }
+
     @Test func entryStartsOnTheStaticFrame() {
         let H = Self.H
         let layers = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)
@@ -199,7 +228,7 @@ import Testing
         driver.recompute(shown: true, visible: true, suppressed: false, now: start)
         let layout = MascotLayout(artSide: 256)
         var tier: IncidentMarker.Tier? = .major
-        view.appClock = { start }
+        view.markerClock = { start }
         view.inputs = { .init(tier: tier, layout: layout, driver: driver) }
         view.refresh()
         #expect((view.markers?.animationCount ?? 0) > 0, "ambient plays")

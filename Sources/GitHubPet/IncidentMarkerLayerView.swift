@@ -17,8 +17,8 @@ final class IncidentMarkerLayerView: NSView {
     private let clip = CALayer()
     private(set) var markers: IncidentMarkerLayers?
     private var installed: (inputs: Inputs, appearance: IncidentMarkerDrawing.Appearance, scale: CGFloat)?
-    /// App clock now (the driver's dates are on it); host time is CACurrentMediaTime.
-    var appClock: () -> Date = { Date() }
+    /// Marker clock now (the driver's dates are on it, `AppModel.markerClock`); host time is CACurrentMediaTime.
+    var markerClock: () -> Date = { Date() }
     var inputs: () -> Inputs? = { nil }
     /// Installs since launch (rebuilds plus reinstalls): QA and tests read it to show no per-frame work.
     private(set) var installCount = 0
@@ -83,7 +83,7 @@ final class IncidentMarkerLayerView: NSView {
         }
         CATransaction.commit()
         installed = (current, appearance, scale)
-        if let markers { Self.play(markers, driver: current.driver, tier: tier, appNow: appClock(), hostNow: CACurrentMediaTime()) }
+        if let markers { Self.play(markers, driver: current.driver, tier: tier, markerNow: markerClock(), hostNow: CACurrentMediaTime()) }
         installCount += 1
     }
 
@@ -96,17 +96,17 @@ final class IncidentMarkerLayerView: NSView {
         clip.addSublayer(layers.root)
     }
 
-    /// Installs what the driver says at `appNow`: the static model values (hidden or suppressed), or the
+    /// Installs what the driver says at `markerNow`: the static model values (hidden or suppressed), or the
     /// burst, the entry or ambient, on host time.
     static func play(_ layers: IncidentMarkerLayers, driver: IncidentMarkerDriver, tier: IncidentMarker.Tier,
-                     appNow: Date, hostNow: CFTimeInterval) {
-        func host(_ date: Date) -> CFTimeInterval { hostNow + date.timeIntervalSince(appNow) }
-        guard let u = driver.u(at: appNow), let motion = driver.motion(at: appNow, tier: tier) else { return }
+                     markerNow: Date, hostNow: CFTimeInterval) {
+        func host(_ date: Date) -> CFTimeInterval { hostNow + date.timeIntervalSince(markerNow) }
+        guard let u = driver.u(at: markerNow), let motion = driver.motion(at: markerNow, tier: tier) else { return }
         switch motion {
         case .still:
             layers.apply(IncidentMarker.params(tier: tier, artSide: layers.artSide, motion: .still, spec: layers.spec))
-        case .burst(_, let u0, let fading):
-            layers.install(.burst(start: host(driver.burst!.start), u0: u0, fading: fading), now: hostNow, u: u)
+        case .burst(_, let u0, let fading, let offsets):
+            layers.install(.burst(start: host(driver.burst!.start), u0: u0, fading: fading, fadeOffsets: offsets), now: hostNow, u: u)
         case .entry:
             layers.install(.entry(start: host(driver.entryStart!)), now: hostNow, u: u)
         case .ambient:

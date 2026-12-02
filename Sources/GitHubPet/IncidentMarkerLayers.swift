@@ -279,8 +279,9 @@ final class IncidentMarkerLayers {
 
     /// What `install` plays.
     enum Playback: Equatable {
-        /// A burst that started at host time `start`, at model time u0, fading `fading`.
-        case burst(start: CFTimeInterval, u0: Double, fading: Set<IncidentMarker.Layer>)
+        /// A burst that started at host time `start`, at model time u0, fading `fading` (each from
+        /// `start` plus its offset, as in `IncidentMarker.Motion.burst`).
+        case burst(start: CFTimeInterval, u0: Double, fading: Set<IncidentMarker.Layer>, fadeOffsets: [IncidentMarker.Layer: Double] = [:])
         /// The static → ambient entry that started at host time `start` (u = staticPhaseMs there).
         case entry(start: CFTimeInterval)
         case ambient
@@ -302,7 +303,7 @@ final class IncidentMarkerLayers {
         func samples(_ length: Double) -> [Double] { (0...Int((length * fps).rounded())).map { Double($0) / fps } }
 
         switch playback {
-        case .burst(let t0, let u0, let fading) where now < t0 + burstS:
+        case .burst(let t0, let u0, let fading, let offsets) where now < t0 + burstS:
             let p = samples(burstS).map {
                 IncidentMarker.params(tier: tier, artSide: artSide, motion: .burst(age: $0, u0: u0, fading: fading), spec: spec)
             }
@@ -318,9 +319,10 @@ final class IncidentMarkerLayers {
             let fade = samples(fadeInS).map { IncidentMarker.Motion.burst(age: $0, u0: u0, fading: fading).state(spec).envelope }
             for layer in fading {
                 let group: Group = switch layer { case .beaconSweep: .beacon; case .smoke: .smoke; case .flames: .flames; case .siren: .siren }
-                // Held at 0 until the burst starts, so a fading layer never shows before its fade-in.
+                // Held at 0 until its fade starts, so a fading layer never shows before its fade-in; a
+                // replacing burst's carried fade continues from where it was.
                 add(keyframes("opacity", fade, duration: fadeInS, repeating: false, fps: 30, holdsFirst: true),
-                    to: groups[group]!, key: "burst.envelope", startHost: t0, phase: 0)
+                    to: groups[group]!, key: "burst.envelope", startHost: t0 + (offsets[layer] ?? 0), phase: 0)
             }
             // The sweep angle, glow, lamp and smoke are the same in the burst as in ambient: one animation.
             addAmbient(startHost: now, u: u, parts: [.rotation, .glowAndLamp, .puffs])

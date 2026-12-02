@@ -120,7 +120,7 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
         // The incident marker plays in its own layers behind the art (#179), never in the SwiftUI scene.
         let marker = IncidentMarkerLayerView(frame: container.bounds)
         marker.autoresizingMask = [.width, .height]
-        marker.appClock = { [weak model] in model?.clock() ?? Date() }
+        marker.markerClock = { [weak model] in model?.markerClock() ?? Date() }
         marker.inputs = { [weak model] in
             model.map { .init(tier: $0.incidentMarker?.tier, layout: $0.layout($0.settings.mascotSize), driver: $0.markerDriver) }
         }

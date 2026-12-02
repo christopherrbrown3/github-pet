@@ -12,8 +12,10 @@ extension IncidentMarker {
         /// Ambient at model time u.
         case ambient(u: Double)
         /// A burst `age` s after it started at model time u0, fading in `fading`; past burstMs it is ambient.
-        /// Before it starts (age < 0) it is ambient with the fading layers at opacity 0.
-        case burst(age: Double, u0: Double, fading: Set<Layer>)
+        /// Before it starts (age < 0) it is ambient with the fading layers at opacity 0. A fading layer in
+        /// `fadeOffsets` starts its fade that many seconds after the burst (before it, if negative): a
+        /// burst that replaced a running one keeps each layer's fade where it was.
+        case burst(age: Double, u0: Double, fading: Set<Layer>, fadeOffsets: [Layer: Double] = [:])
         /// The static frame easing into ambient, `age` s after suppression ended; the epoch is re-seated so
         /// u = staticPhaseMs + age. Past settleMs it is ambient.
         case entry(age: Double)
@@ -26,7 +28,7 @@ extension IncidentMarker {
             switch self {
             case .still: return (spec.ambient.staticPhaseMs / 1000, 1, 1, 1)
             case .ambient(let u): return (u, 1, 0, 1)
-            case .burst(let age, let u0, _):
+            case .burst(let age, let u0, _, _):
                 let a = min(max(age, 0), burst)
                 // Ambient -> burst over the first settleMs, burst -> ambient over the last settleMs.
                 let w = a < settle ? 1 - a / settle : max(0, (a - (burst - settle)) / settle)
@@ -38,8 +40,18 @@ extension IncidentMarker {
         }
 
         public var fading: Set<Layer> {
-            if case .burst(_, _, let fading) = self { return fading }
+            if case .burst(_, _, let fading, _) = self { return fading }
             return []
+        }
+
+        /// Each fading layer's fade-in envelope: its own fade age through the fade-in curve.
+        public func opacities(_ spec: IncidentMarkerSpec = .standard) -> [Layer: Double] {
+            guard case .burst(let age, _, let fading, let offsets) = self else { return [:] }
+            let fadeIn = spec.timing.fadeInMs / 1000
+            return Dictionary(uniqueKeysWithValues: fading.map { layer in
+                let a = age - (offsets[layer] ?? 0)
+                return (layer, a < fadeIn ? IncidentMarker.ease(max(a, 0) / fadeIn, spec.timing.fadeInCurve) : 1)
+            })
         }
     }
 
@@ -55,8 +67,11 @@ extension IncidentMarker {
         public var puffs: [Puff]
         public var envelope: Double
         public var fading: Set<Layer>
+        /// Each fading layer's own envelope (a replacing burst keeps the fades it carried); `envelope`
+        /// stands in for a layer missing here.
+        public var opacities: [Layer: Double] = [:]
 
-        public func opacity(_ layer: Layer) -> Double { fading.contains(layer) ? envelope : 1 }
+        public func opacity(_ layer: Layer) -> Double { fading.contains(layer) ? opacities[layer] ?? envelope : 1 }
 
         /// Linear interpolation of every value: what Core Animation does between two keyframes.
         public static func lerp(_ a: Params, _ b: Params, _ t: Double) -> Params {
@@ -66,7 +81,8 @@ extension IncidentMarker {
                 glowAlpha: l(a.glowAlpha, b.glowAlpha), glowRadius: l(a.glowRadius, b.glowRadius), lampAlpha: l(a.lampAlpha, b.lampAlpha),
                 flames: zip(a.flames, b.flames).map { zip($0, $1).map { FlameShape(height: l($0.height, $1.height), lean: l($0.lean, $1.lean)) } },
                 puffs: zip(a.puffs, b.puffs).map { Puff(cx: l($0.cx, $1.cx), cy: l($0.cy, $1.cy), r: l($0.r, $1.r), alpha: l($0.alpha, $1.alpha)) },
-                envelope: l(a.envelope, b.envelope), fading: a.fading)
+                envelope: l(a.envelope, b.envelope), fading: a.fading,
+                opacities: a.opacities.reduce(into: [:]) { $0[$1.key] = l($1.value, b.opacities[$1.key] ?? $1.value) })
         }
     }
 
@@ -181,7 +197,8 @@ extension IncidentMarker {
             }
         }
         return Params(beaconAngle: angle, beaconAlpha: beaconAlpha, glowAlpha: glowAlpha, glowRadius: glowRadius,
-                      lampAlpha: lampAlpha, flames: flames, puffs: puffs, envelope: s.envelope, fading: motion.fading)
+                      lampAlpha: lampAlpha, flames: flames, puffs: puffs, envelope: s.envelope, fading: motion.fading,
+                      opacities: motion.opacities(spec))
     }
 
     /// The flame path for one nested layer, with one topology for every keyframe: per tongue one move, two

@@ -12,7 +12,8 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
     case (.still?, .still): return true
     case (.ambient(let x)?, .ambient(let y)): return abs(x - y) < 1e-9
     case (.entry(let x)?, .entry(let y)): return abs(x - y) < 1e-9
-    case (.burst(let x, let u, let f)?, .burst(let y, let v, let g)): return abs(x - y) < 1e-9 && abs(u - v) < 1e-9 && f == g
+    case (.burst(let x, let u, let f, let o)?, .burst(let y, let v, let g, let p)): return abs(x - y) < 1e-9 && abs(u - v) < 1e-9 && f == g
+        && o.count == p.count && o.allSatisfy { abs($0.value - (p[$0.key] ?? .nan)) < 1e-9 }
     default: return false
     }
 }
@@ -134,12 +135,64 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
         #expect(d.burst == nil && close(d.motion(at: t0 + 31, tier: .minor), .ambient(u: 1)))
     }
 
+    /// A second event while a burst is pending or running replaces it with nothing shown snapping (#179
+    /// review): each layer keeps its opacity, layers new to the tier start at 0, and the sweep, glow and
+    /// (same tier) flames keep their values; afterwards every opacity only fades, never steps. `at` is the
+    /// second event's time after a first event at t0, which starts its burst at t0 + 0.1.
+    @Test(arguments: [
+        (0.05, IncidentMarker.Tier?.none, IncidentMarker.Tier.major, IncidentMarker.Tier.critical),   // pending
+        (0.05, .minor, .major, .major),                                                                // pending, same tier
+        (0.25, nil, .major, .critical),                                                               // running, mid fade-in
+        (0.45, .minor, .major, .critical),                                                            // running, ambient → burst
+        (3.1, .major, .critical, .critical),                                                          // plateau, same tier
+        (3.1, .minor, .major, .critical),                                                             // plateau, tier rise
+        (5.8, nil, .critical, .critical),                                                             // burst → ambient
+    ])
+    func aSecondEventReplacesAPendingOrRunningBurstWithNoSnap(at: Double, first: IncidentMarker.Tier?,
+                                                              tier1: IncidentMarker.Tier, tier2: IncidentMarker.Tier) {
+        var d = driver()
+        d.incidentEvent(fromTier: first, now: t0)
+        let now = t0 + at, old = d.burst!
+        let before = IncidentMarker.params(tier: tier1, artSide: 128, motion: d.motion(at: now, tier: tier1)!)
+        d.incidentEvent(fromTier: tier1, now: now)
+        let after = IncidentMarker.params(tier: tier2, artSide: 128, motion: d.motion(at: now, tier: tier2)!)
+        if at < 0.1 { #expect(d.burst?.start == old.start, "a pending burst keeps its prepared start") }
+        for layer in IncidentMarker.Layer.allCases {
+            let was = IncidentMarker.layers(tier1).contains(layer) ? before.opacity(layer) : 0
+            let shown = IncidentMarker.layers(tier2).contains(layer) ? after.opacity(layer) : 0
+            #expect(abs(was - shown) < 1e-9, "\(layer) opacity \(was) → \(shown)")
+        }
+        #expect(abs(before.beaconAlpha - after.beaconAlpha) < 1e-9 && abs(before.beaconAngle - after.beaconAngle) < 1e-9)
+        #expect(abs(before.glowAlpha - after.glowAlpha) < 1e-9 && abs(before.lampAlpha - after.lampAlpha) < 1e-9)
+        if tier1 == tier2 {
+            let diff = zip(before.flames, after.flames).flatMap { zip($0, $1).map { abs($0.height - $1.height) + abs($0.lean - $1.lean) } }
+            #expect((diff.max() ?? 0) < 1e-9, "flames keep their burst weight and phase")
+        }
+        // Then at 60 samples/s through the rest of the burst and the handoff: opacities only rise, never by
+        // more than a lone burst's steepest fade-in frame, and the burst runs at least burstMs - settleMs
+        // from the event.
+        let fade = (0...30).map { IncidentMarker.Motion.burst(age: Double($0) / 60, u0: 0, fading: all).state().envelope }
+        let steepest = zip(fade, fade.dropFirst()).map { $1 - $0 }.max()!
+        var last = after
+        for i in 1...(8 * 60) {
+            let m = IncidentMarker.params(tier: tier2, artSide: 128, motion: d.motion(at: now + Double(i) / 60, tier: tier2)!)
+            for layer in IncidentMarker.layers(tier2) {
+                let step = m.opacity(layer) - last.opacity(layer)
+                #expect(step > -1e-9 && step < steepest + 1e-9, "\(layer) steps \(step) at \(Double(i) / 60) s")
+            }
+            #expect(abs(m.beaconAlpha - last.beaconAlpha) < 0.05)
+            last = m
+        }
+        #expect(d.burstAge(at: now + 5.39) != nil)
+        #expect(IncidentMarker.layers(tier2).allSatisfy { last.opacity($0) == 1 })
+    }
+
     @Test func aBurstDuringTheEntryStartsAtOnce() {
         var d = driver(suppressed: true)
         d.recompute(shown: true, visible: true, suppressed: false, now: t0 + 5)
         d.incidentEvent(fromTier: .major, now: t0 + 5.2)
         #expect(d.entryStart == nil)
-        if case .burst(_, let u0, _) = d.motion(at: t0 + 5.3, tier: .critical) { #expect(abs(u0 - 2.6) < 1e-9) }
+        if case .burst(_, let u0, _, _) = d.motion(at: t0 + 5.3, tier: .critical) { #expect(abs(u0 - 2.6) < 1e-9) }
         else { Issue.record("expected the burst") }
     }
 }

@@ -39,6 +39,10 @@ final class AppModel: ObservableObject {
         var features: FeatureSet = .current
         /// #138 idle-variant timing: random per launch; tests and renders fix it.
         var clipSeed: UInt64?
+        /// #179 incident marker phase, burst and playback: monotonic seconds (a live launch passes
+        /// CACurrentMediaTime, the layers' host time), so a wall-clock correction never replays, skips or
+        /// re-phases them. nil: the app clock, for tests, QA and snapshot renders at fixed dates.
+        var markerClock: (() -> TimeInterval)?
     }
     private let runtime: Runtime
     @Published private(set) var items: [InboxItem] = []
@@ -116,7 +120,7 @@ final class AppModel: ObservableObject {
     private(set) var markerVisible = true
     /// The marker's ~6 s burst (#37): set by an incident event while the marker may animate; hiding or
     /// suppression (Reduce Motion, quiet hours, snooze) cancels and consumes it.
-    var markerBurst: IncidentMarker.Burst? { markerDriver.burstAge(at: clock()) == nil ? nil : markerDriver.burst }
+    var markerBurst: IncidentMarker.Burst? { markerDriver.burstAge(at: markerClock()) == nil ? nil : markerDriver.burst }
     @Published var settings: PetSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -168,6 +172,8 @@ final class AppModel: ObservableObject {
 
     private let store: SettingsStore
     let clockOffset: TimeInterval
+    /// `markerClock` reads the app clock at launch: app-clock seconds minus monotonic seconds then.
+    private let markerClockBase: TimeInterval
     private let pollsPeriodically: Bool
     /// Software updates (#90): its own state, never part of the inbox, its badge or the mascot.
     let updates: UpdateController
@@ -282,6 +288,8 @@ final class AppModel: ObservableObject {
             scopeAccess = ScopeGhAccess()
         }
         clockOffset = options.clockOffset
+        markerClockBase = runtime.now().addingTimeInterval(options.clockOffset).timeIntervalSinceReferenceDate
+            - (runtime.markerClock?() ?? 0)
         scheduler = ClipScheduler(seed: runtime.clipSeed ?? UInt64.random(in: .min ... .max))
         lastActivity = runtime.now().addingTimeInterval(options.clockOffset)
         updates = UpdateController.make(infoDictionary: Bundle.main.infoDictionary, bundleURL: Bundle.main.bundleURL,
@@ -362,6 +370,14 @@ final class AppModel: ObservableObject {
 
     /// App clock: wall clock plus the QA offset from launch options.
     func clock() -> Date { runtime.now().addingTimeInterval(clockOffset) }
+
+    /// The incident marker's clock (#179): the driver's epoch, bursts and entries and the layers'
+    /// playback run on it. Monotonic when the runtime supplies one; source freshness, quiet hours and
+    /// snooze stay on `clock()`.
+    func markerClock() -> Date {
+        guard let monotonic = runtime.markerClock else { return clock() }
+        return Date(timeIntervalSinceReferenceDate: markerClockBase + monotonic())
+    }
 
     var effectiveReducedMotion: Bool {
         settings.reducedMotion || runtime.systemReducedMotion()
@@ -489,11 +505,12 @@ final class AppModel: ObservableObject {
         effectiveReducedMotion || !settings.alertsAllowed(at: date, features: features)
     }
 
-    /// What the marker shows at `date` (fixed-date renders): the shared model's motion, or the static
-    /// frame while hidden or suppressed; nil when no marker shows.
+    /// What the marker shows at app-clock `date` (fixed-date renders): the shared model's motion, or the
+    /// static frame while hidden or suppressed; nil when no marker shows.
     func markerMotion(at date: Date) -> IncidentMarker.Motion? {
         guard let tier = incidentMarker?.tier else { return nil }
-        return markerDriver.motion(at: date, tier: tier) ?? .still
+        let markerDate = date.addingTimeInterval(markerClock().timeIntervalSince(clock()))
+        return markerDriver.motion(at: markerDate, tier: tier) ?? .still
     }
 
     /// The pet panel's visibility changed (window controller): recompute the marker predicate.
@@ -520,7 +537,7 @@ final class AppModel: ObservableObject {
         if let delay = options.markerReadyAfter {
             DispatchQueue.main.asyncAfter(deadline: .now() + max(delay, options.incidentEscalateAfter.map { $0 + 0.05 } ?? 0)) { [weak self] in
                 guard let self else { return }
-                let now = self.clock()
+                let now = self.markerClock()
                 print("GITHUBPET_MARKER_READY tier=\(self.incidentMarker?.tier.rawValue ?? "none") "
                       + "eligibility=\(self.markerDriver.eligibility.rawValue) burst=\(self.markerDriver.burstAge(at: now) != nil) "
                       + "mascotVisible=\(self.settings.mascotVisible) reducedMotion=\(self.effectiveReducedMotion) pack=\(self.pack != nil)")
@@ -529,12 +546,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Recomputes the marker predicate from current state; publishes only a change.
+    /// Recomputes the marker predicate from current state; publishes only a change. Suppression is
+    /// decided at app-clock `date`; the driver runs on the marker clock.
     private func syncMarker(now date: Date, marker: IncidentMarker?? = nil, event fromTier: IncidentMarker.Tier?? = nil) {
         var driver = markerDriver
+        let markerNow = markerClock()
         driver.recompute(shown: (marker ?? incidentMarker) != nil, visible: markerVisible && settings.mascotVisible,
-                         suppressed: markerSuppressed(at: date), now: date)
-        if let fromTier { driver.incidentEvent(fromTier: fromTier, now: date) }
+                         suppressed: markerSuppressed(at: date), now: markerNow)
+        if let fromTier { driver.incidentEvent(fromTier: fromTier, now: markerNow) }
         if driver != markerDriver { markerDriver = driver }
     }
 

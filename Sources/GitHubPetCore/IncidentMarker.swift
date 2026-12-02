@@ -55,15 +55,20 @@ public struct IncidentMarker: Equatable, Sendable {
         case beaconSweep, smoke, flames, siren
     }
 
-    /// One burst: when it started (app clock), and the tier the marker showed before it (nil: none), so
+    /// One burst: when it started (marker clock), and the tier the marker showed before it (nil: none), so
     /// only layers that were not visible fade in and nothing already shown blinks out.
     public struct Burst: Equatable, Sendable {
+        /// The burst's timeline: ambient → burst over the first settleMs, back over the last.
         public var start: Date
         public var fromTier: Tier?
+        /// Fade-in starts that differ from `start`: a burst that replaced a running one keeps the fade of
+        /// the layers that one was fading in and fades the layers new to it in from their own start.
+        public var fades: [Layer: Date]
 
-        public init(start: Date, fromTier: Tier?) {
+        public init(start: Date, fromTier: Tier?, fades: [Layer: Date] = [:]) {
             self.start = start
             self.fromTier = fromTier
+            self.fades = fades
         }
     }
 

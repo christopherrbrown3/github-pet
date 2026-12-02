@@ -152,4 +152,48 @@ import Testing
         if case .ambient = app.markerMotion(at: clock.now) {} else { Issue.record("expected ambient after the burst") }
         #expect(notified == 0, "the marker never drives the SwiftUI scene")
     }
+
+    /// #179 review: the marker's phase, burst and playback run on the monotonic marker clock. A wall-clock
+    /// correction (NTP, a manual change) neither replays a finished burst nor re-phases ambient, while
+    /// fixed-date renders and a runtime without a marker clock stay on the app clock.
+    @Test func wallClockCorrectionsNeverReplayOrRephaseTheMarker() async {
+        final class Clock: @unchecked Sendable {
+            var now = Date(timeIntervalSince1970: 1_763_208_001)
+            var host: TimeInterval = 500
+        }
+        let clock = Clock()
+        var options = LaunchOptions.parse(arguments: ["GitHubPet", "--fixtures"], environment: [:])
+        options.userDefaultsOverride = EphemeralDefaults(name: "dev.github-pet.tests.idle-redraw.\(UUID().uuidString)")
+        _ = NSApplication.shared
+        var runtime = AppModel.Runtime(now: { clock.now }, systemReducedMotion: { false }, schedulesTimers: false)
+        runtime.markerClock = { clock.host }
+        let app = AppModel(options: options, runtime: runtime)
+        #expect(app.markerClock() == app.clock(), "the marker clock reads the app clock at launch")
+        app.tick()
+        app.injectServiceIncident(.critical)
+        let start = app.markerClock()
+        #expect(app.markerBurst != nil)
+        func advance(_ seconds: TimeInterval, wall jump: TimeInterval = 0) {
+            clock.host += seconds
+            clock.now += seconds + jump
+            app.tick()
+        }
+        advance(2, wall: -60)   // the wall clock is set back a minute mid-burst
+        #expect(abs((app.markerDriver.burstAge(at: app.markerClock()) ?? -1) - 1.9) < 1e-6, "the burst runs on, not pending again")
+        advance(1, wall: 20)    // and forward: the burst neither ends early nor skips ahead
+        #expect(abs((app.markerDriver.burstAge(at: app.markerClock()) ?? -1) - 2.9) < 1e-6)
+        advance(4)
+        #expect(app.markerBurst == nil)
+        advance(1, wall: -120)
+        #expect(app.markerBurst == nil, "setting the clock back never replays a finished burst")
+        #expect(abs((app.markerDriver.u(at: app.markerClock()) ?? 0) - 8) < 1e-6, "u counts monotonic seconds")
+        // A fixed app-clock date maps onto the marker clock: now is u = 8, a second ago u = 7.
+        if case .ambient(let u)? = app.markerMotion(at: app.clock().addingTimeInterval(-1)) { #expect(abs(u - 7) < 1e-6) }
+        else { Issue.record("expected ambient") }
+        #expect(app.markerClock().timeIntervalSince(start) == 8)
+
+        let fixed = AppModel(options: options, runtime: AppModel.Runtime(now: { clock.now }, schedulesTimers: false))
+        clock.now += 30
+        #expect(fixed.markerClock() == fixed.clock(), "no marker clock: renders and tests stay on the app clock")
+    }
 }

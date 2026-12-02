@@ -66,13 +66,36 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
     /// The burst starts on the first ambient keyframe at least `burstLead` ahead: the renderer prepares the
     /// burst's keyframes before that instant, so no fade-in frame is skipped, and the burst starts on the
     /// ambient keyframe grid, so it meets the ambient animation with no step.
+    ///
+    /// An event while a burst is pending or running replaces it with every shown value kept: a pending
+    /// burst keeps its prepared start; a running one keeps its burst weight (the timeline is re-seated so
+    /// the weight now is unchanged, and the sweep and flicker phase are u either way), the layers it was
+    /// fading in keep their fade, and the layers new to this event fade in from the grid start.
     @discardableResult
     public mutating func incidentEvent(fromTier: IncidentMarker.Tier?, now: Date) -> Bool {
         guard eligibility == .animate else { return false }
         if epoch == nil { epoch = now }
         let step = 1 / spec.ambient.fps, u = now.timeIntervalSince(epoch!)
         let u0 = ((u + Self.burstLead) / step - 1e-9).rounded(.up) * step
-        burst = IncidentMarker.Burst(start: epoch!.addingTimeInterval(u0), fromTier: fromTier)
+        let gridStart = epoch!.addingTimeInterval(u0)
+        if let old = burst, let age = burstAge(at: now) {
+            // Fade in everything either event had not shown yet (nil, nothing shown, is the lowest).
+            let from = old.fromTier.flatMap { a in fromTier.map { min(a, $0) } }
+            if age < 0 {
+                burst = IncidentMarker.Burst(start: old.start, fromTier: from, fades: old.fades)
+            } else {
+                let weight = IncidentMarker.Motion.burst(age: age, u0: 0, fading: []).state(spec).ambientWeight
+                var fades: [IncidentMarker.Layer: Date] = [:]
+                let shown = IncidentMarker.layers(fromTier, spec: spec)
+                for layer in IncidentMarker.Layer.allCases {
+                    fades[layer] = shown.contains(layer) ? old.fades[layer] ?? old.start : gridStart
+                }
+                burst = IncidentMarker.Burst(start: now.addingTimeInterval(-spec.timing.settleMs / 1000 * (1 - weight)),
+                                             fromTier: from, fades: fades)
+            }
+        } else {
+            burst = IncidentMarker.Burst(start: gridStart, fromTier: fromTier)
+        }
         entryStart = nil
         return true
     }
@@ -91,7 +114,14 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
         let u = date.timeIntervalSince(epoch)
         // A pending burst (age < 0) shows ambient with the layers it fades in still at opacity 0.
         if let burst, let age = burstAge(at: date) {
-            return .burst(age: age, u0: burst.start.timeIntervalSince(epoch), fading: fading(burst, tier: tier))
+            let fading = fading(burst, tier: tier)
+            var offsets: [IncidentMarker.Layer: Double] = [:]
+            for layer in fading {
+                if let fade = burst.fades[layer], abs(fade.timeIntervalSince(burst.start)) > 1e-9 {
+                    offsets[layer] = fade.timeIntervalSince(burst.start)
+                }
+            }
+            return .burst(age: age, u0: burst.start.timeIntervalSince(epoch), fading: fading, fadeOffsets: offsets)
         }
         if let entryStart {
             let age = date.timeIntervalSince(entryStart)
