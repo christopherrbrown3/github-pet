@@ -19,6 +19,8 @@ final class IncidentMarkerLayers {
     private(set) var statics: [CALayer] = []
     private(set) var flames: [CAShapeLayer] = []
     let glow = CALayer(), sirenUnder = CALayer(), lamp = CALayer(), sirenOver = CALayer()
+    /// Puff and glow images are drawn at these radii and scaled by `transform.scale.xy`, never `transform.scale`:
+    /// that also scales z, and `CALayer.render(in:)` (frame export, render-check mask) drops non-affine transforms.
     static let puffRef = 24.0, glowRef = 38.0
     /// Ambient keyframes: 25 values on the fixed phase grid u = k / ambient.fps, k = 0...24 (the last
     /// duplicates phase 0), built once per tree.
@@ -177,7 +179,7 @@ final class IncidentMarkerLayers {
         wedge.setValue(m.beaconAngle * .pi / 180, forKeyPath: "transform.rotation.z")
         wedge.opacity = Float(m.beaconAlpha * m.opacity(.beaconSweep))
         glow.opacity = Float(m.glowAlpha)
-        glow.setValue(m.glowRadius / Self.glowRef, forKeyPath: "transform.scale")
+        glow.setValue(m.glowRadius / Self.glowRef, forKeyPath: "transform.scale.xy")
         lamp.opacity = Float(m.lampAlpha)
         for (shape, path) in zip(flames, paths(m)) { shape.path = path }
         let stills = m.puffs.suffix(statics.count)
@@ -185,7 +187,7 @@ final class IncidentMarkerLayers {
         staticGroup.opacity = 1
         for ((layer, _, _), puff) in zip(stream, m.puffs) {
             layer.position = CGPoint(x: puff.cx, y: puff.cy)
-            layer.setValue(puff.r / Self.puffRef, forKeyPath: "transform.scale")
+            layer.setValue(puff.r / Self.puffRef, forKeyPath: "transform.scale.xy")
             layer.opacity = Float(puff.alpha * m.opacity(.smoke))
         }
         for (layer, puff) in zip(statics, stills) { layer.opacity = Float(puff.alpha * m.opacity(.smoke)) }
@@ -251,7 +253,7 @@ final class IncidentMarkerLayers {
             case .glowAndLamp:
                 add(keyframes("opacity", p.map { $0.glowAlpha }, duration: loop, repeating: true, fps: fps),
                     to: glow, key: "\(key).opacity", startHost: startHost, phase: phase)
-                add(keyframes("transform.scale", p.map { $0.glowRadius / Self.glowRef }, duration: loop, repeating: true, fps: fps),
+                add(keyframes("transform.scale.xy", p.map { $0.glowRadius / Self.glowRef }, duration: loop, repeating: true, fps: fps),
                     to: glow, key: "\(key).scale", startHost: startHost, phase: phase)
                 add(keyframes("opacity", p.map { $0.lampAlpha }, duration: loop, repeating: true, fps: fps),
                     to: lamp, key: "\(key).opacity", startHost: startHost, phase: phase)
@@ -269,7 +271,7 @@ final class IncidentMarkerLayers {
                     let puffPhase = Self.mod(u + offset, life)
                     add(keyframes("position", puffs.map { NSValue(point: CGPoint(x: $0.cx, y: $0.cy)) }, duration: life, repeating: true, fps: fps),
                         to: layer, key: "\(key).position", startHost: startHost, phase: puffPhase)
-                    add(keyframes("transform.scale", puffs.map { $0.r / Self.puffRef }, duration: life, repeating: true, fps: fps),
+                    add(keyframes("transform.scale.xy", puffs.map { $0.r / Self.puffRef }, duration: life, repeating: true, fps: fps),
                         to: layer, key: "\(key).scale", startHost: startHost, phase: puffPhase)
                     add(keyframes("opacity", puffs.map { $0.alpha }, duration: life, repeating: true, fps: fps),
                         to: layer, key: "\(key).opacity", startHost: startHost, phase: puffPhase)
@@ -355,7 +357,7 @@ final class IncidentMarkerLayers {
                 to: wedge, key: "entry.opacity", startHost: e, phase: 0)
             add(keyframes("opacity", p.map { $0.glowAlpha }, duration: settleS, repeating: false, fps: 30),
                 to: glow, key: "entry.opacity", startHost: e, phase: 0)
-            add(keyframes("transform.scale", p.map { $0.glowRadius / Self.glowRef }, duration: settleS, repeating: false, fps: 30),
+            add(keyframes("transform.scale.xy", p.map { $0.glowRadius / Self.glowRef }, duration: settleS, repeating: false, fps: 30),
                 to: glow, key: "entry.scale", startHost: e, phase: 0)
             add(keyframes("opacity", p.map { $0.lampAlpha }, duration: settleS, repeating: false, fps: 30),
                 to: lamp, key: "entry.opacity", startHost: e, phase: 0)

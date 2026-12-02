@@ -10,7 +10,7 @@ Frames are Core Animation sampled at --fps on model time, not the frames a displ
 Frames are deleted after each case; only the report is kept.
 
     python3 -I scripts/incident-marker-frames.py --work <scratch dir> [--binary .build/debug/GitHubPet]
-        [--skin all] [--size all] [--appearance all] [--fps 30] [--report <file>]
+        [--skin all] [--size all] [--appearance all] [--fps 30] [--scale 1|2] [--report <file>]
 
 Never pass the production app: the action refuses the production bundle ID.
 """
@@ -38,6 +38,7 @@ def main():
     p.add_argument("--tier", default="all")
     p.add_argument("--timeline", default="all")
     p.add_argument("--fps", type=float, default=30)
+    p.add_argument("--scale", type=float, help="pixels per point (default: 2 below 256 pt, 1 at 256 pt)")
     p.add_argument("--report")
     a = p.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,6 +69,8 @@ def main():
                 scenario = os.path.join(work, "scenario.json")
                 step = {"action": "incident-marker-frames", "skin": skin, "size": size, "appearance": appearance,
                         "tier": a.tier, "timeline": a.timeline, "fps": a.fps, "layers": "both", "label": "frames"}
+                if a.scale is not None:
+                    step["scale"] = a.scale
                 json.dump({"name": "incident-marker-frames", "steps": [step]}, open(scenario, "w"))
                 exported = run([binary, "--simulate-monitoring-scope", "--qa-scenario", scenario, "--qa-output", out], timeout=3600)
                 manifest_path = os.path.join(out, "step-01-frames-frames.json")
@@ -102,6 +105,7 @@ def main():
     lines = [
         f"#179 native incident-marker flash evidence @{head}: QA runner action incident-marker-frames (IncidentMarkerLayers,",
         "installed by IncidentMarkerLayerView.play from IncidentMarkerDriver, frozen layer clock, CALayer.render(in:)).",
+        f"Scale: {'%g px/pt' % a.scale if a.scale is not None else 'default (2 px/pt below 256 pt, 1 at 256 pt)'}.",
         f"Cadence: Core Animation presentation SAMPLED at {a.fps:g} fps on model time. This is not the delivered desktop cadence,",
         "which is not measured here (display, window server and preferredFrameRateRange decide it).",
         f"area: Stream C flash-check.swift @{FLASH_CHECK_COMMIT} on composites (background, marker, helmet loop on top); pass = over-limit",
