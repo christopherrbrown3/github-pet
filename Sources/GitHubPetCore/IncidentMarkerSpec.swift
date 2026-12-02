@@ -283,7 +283,7 @@ extension IncidentMarkerSpec {
                           waves: [.init(periodS: 0.8, amp: 0.3, phaseMul: 1), .init(periodS: 1.2, amp: 0.2, phaseMul: 2)],
                           leanUnits: 7, leanPeriodS: 2.4,
                           nestedPhaseLag: ["incident.flame.outer": 0.0, "incident.flame.mid": 0.12, "incident.flame.core": 0.24]),
-            smoke: .init(alphaInFraction: 0.15),
+            smoke: .init(alphaInFraction: 0.5),
             sizeOverrides: ["64": .init(leanUnits: 10)],
             accessibility: .init(maxFlashesPerS: 2, flashCellPt: 8, wcagMaxFlashesPerS: 3),
             cpu: .init(budgetOverBeta8IncidentPct: 25,
