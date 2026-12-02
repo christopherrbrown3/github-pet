@@ -279,6 +279,7 @@ enum QAScenarioRunner {
     /// buttons, Settings toggles/picker). PR B adds its Settings draft/discovery actions here.
     static let actions: [String: Action] = coreActions.merging(settingsActions) { core, _ in core }
         .merging(dismissalActions) { existing, _ in existing }
+        .merging(incidentFrameActions) { existing, _ in existing }
     static let coreActions: [String: Action] = [
         "capture": Action { _ in },
         "account": Action(keys: ["account"], validate: { _ = try $0.account() }) { c in
@@ -522,6 +523,7 @@ enum QAScenarioRunner {
 
     static let builtInScenarios: [String: String] = coreScenarios.merging(settingsScenarios) { core, _ in core }
         .merging(dismissalScenarios) { existing, _ in existing }
+        .merging(incidentFrameScenarios) { existing, _ in existing }
     static let coreScenarios: [String: String] = [
         "assignment-reach": #"""
         {"name": "assignment-reach", "steps": [
