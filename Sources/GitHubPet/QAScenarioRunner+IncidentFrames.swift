@@ -358,7 +358,10 @@ enum IncidentMarkerFrames {
             context.saveGState()
             context.setFillColor(CGColor(srgbRed: background.0, green: background.1, blue: background.2, alpha: 1))
             context.fill(CGRect(origin: .zero, size: size))
-            (host.presentation() ?? host).render(in: context)
+            guard let presentation = host.presentation() else {
+                throw QAScenarioRunner.HarnessError(description: "incident-marker-frames: no presentation layer at sample \(k)")
+            }
+            presentation.render(in: context)
             if let helmet {
                 let image = script.helmetFrame.map { helmet.images[$0] } ?? helmetImage(helmet, at: script.helmetOffset + t)
                 context.interpolationQuality = .high

@@ -256,8 +256,10 @@ missing, empty or invalid `AppIcon.icns`, a wrong `CFBundleIconFile` and `LSUIEl
   major → critical mid-burst, a drop to major and a re-escalation. `step-NN-<label>-frames.json` lists
   each case's frames, fps, panel points, pixels per point and the art origin. The frames are **sampled**
   Core Animation, not the frames the desktop delivered, which are not measured. A test checks them
-  against the CoreGraphics model at the same instants. `scripts/incident-marker-frames.py --work <dir>`
-  exports every case and runs flash-check.swift (@082a488, area, on composites) and
+  against the CoreGraphics model at the same instants. The exporter stops if a presentation layer is unavailable.
+  `scripts/incident-marker-frames.py --work <dir> --binary <isolated.app/Contents/MacOS/GitHubPet>`
+  requires the app’s stamped source revision to match the checkout and records its executable SHA-256.
+  It exports every case and runs flash-check.swift (@082a488, area, on composites) and
   `scripts/incident-marker-flash-cells.swift` (≤ 2/s per 8 pt cell, on marker-only frames, on the
   design grid and on every cell placement).
 - Demo incident rows are shown but disabled ("No status page"); they open nothing.

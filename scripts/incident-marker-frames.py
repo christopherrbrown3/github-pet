@@ -9,14 +9,17 @@
 Frames are Core Animation sampled at --fps on model time, not the frames a display delivered; the report says so.
 Frames are deleted after each case; only the report is kept.
 
-    python3 -I scripts/incident-marker-frames.py --work <scratch dir> [--binary .build/debug/GitHubPet]
+    python3 -I scripts/incident-marker-frames.py --work <scratch dir> --binary <isolated.app/Contents/MacOS/GitHubPet>
         [--skin all] [--size all] [--appearance all] [--fps 30] [--scale 1|2] [--report <file>]
 
 Never pass the production app: the action refuses the production bundle ID.
 """
 import argparse
+import hashlib
 import json
 import os
+from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -31,7 +34,7 @@ def run(cmd, **kw):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--work", required=True)
-    p.add_argument("--binary", default=".build/debug/GitHubPet")
+    p.add_argument("--binary", required=True, help="main executable of an isolated app bundle")
     p.add_argument("--skin", default="all")
     p.add_argument("--size", default="all")
     p.add_argument("--appearance", default="all")
@@ -43,7 +46,23 @@ def main():
     a = p.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     work = os.path.abspath(a.work)
-    binary = os.path.abspath(a.binary)
+    binary = Path(a.binary).resolve()
+    head = run(["git", "-C", root, "rev-parse", "HEAD"], check=True).stdout.strip()
+    try:
+        with (binary.parent.parent / "Info.plist").open("rb") as metadata:
+            info = plistlib.load(metadata)
+        if binary.parent.name != "MacOS" or info.get("CFBundleExecutable") != binary.name:
+            sys.exit("--binary must be the main executable of a stamped app bundle")
+        revision = info.get("GitHubPetSourceRevision")
+        if revision != head:
+            sys.exit(f"binary source revision {revision!r} does not match checkout {head}")
+        with binary.open("rb") as executable:
+            hasher = hashlib.sha256()
+            for chunk in iter(lambda: executable.read(1024 * 1024), b""):
+                hasher.update(chunk)
+            digest = hasher.hexdigest()
+    except (OSError, ValueError, plistlib.InvalidFileException) as error:
+        sys.exit(f"cannot verify app bundle provenance: {error}")
     os.makedirs(os.path.join(work, "bin"), exist_ok=True)
     source = run(["git", "-C", root, "show", f"{FLASH_CHECK_COMMIT}:docs/design/incidents/179/flash-check.swift"])
     if source.returncode:
@@ -101,10 +120,10 @@ def main():
                 shutil.rmtree(out, ignore_errors=True)
                 print(f"{skin} {size} {appearance}: {len(manifest['cases'])} cases, {manifest['frames']} frames", flush=True)
 
-    head = subprocess.run(["git", "-C", root, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     lines = [
         f"#179 native incident-marker flash evidence @{head}: QA runner action incident-marker-frames (IncidentMarkerLayers,",
         "installed by IncidentMarkerLayerView.play from IncidentMarkerDriver, frozen layer clock, CALayer.render(in:)).",
+        f"App source revision: {revision}; executable SHA-256: {digest}.",
         f"Scale: {'%g px/pt' % a.scale if a.scale is not None else 'default (2 px/pt below 256 pt, 1 at 256 pt)'}.",
         f"Cadence: Core Animation presentation SAMPLED at {a.fps:g} fps on model time. This is not the delivered desktop cadence,",
         "which is not measured here (display, window server and preferredFrameRateRange decide it).",
@@ -143,7 +162,8 @@ def main():
     open(path, "w").write(report)
     print("\n".join(l for l in lines if l.startswith("SUMMARY")))
     print(f"report: {path}")
+    return 0 if summary and all(s["cases"] and s["pass"] == s["cases"] and not s["missing"] for s in summary.values()) else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
