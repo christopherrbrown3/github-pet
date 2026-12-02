@@ -203,11 +203,12 @@ final class IncidentMarkerLayers {
 
     /// A keyframe animation with explicit linear keyTimes k/(n−1). Ambient repeats, phased by beginTime and
     /// timeOffset; a one-shot holds its last value (no completion, no removal, no app work at the handoff).
+    /// `keyTimes` (0...1) replaces the even spacing where a keyframe sits off the sample grid.
     private func keyframes(_ keyPath: String, _ values: [Any], duration: Double, repeating: Bool, fps: Float,
-                           holdsFirst: Bool = false) -> CAKeyframeAnimation {
+                           holdsFirst: Bool = false, keyTimes: [Double]? = nil) -> CAKeyframeAnimation {
         let a = CAKeyframeAnimation(keyPath: keyPath)
         a.values = values
-        a.keyTimes = (0..<values.count).map { NSNumber(value: Double($0) / Double(values.count - 1)) }
+        a.keyTimes = (keyTimes ?? (0..<values.count).map { Double($0) / Double(values.count - 1) }).map { NSNumber(value: $0) }
         a.calculationMode = .linear
         a.duration = duration
         if repeating {
@@ -280,8 +281,10 @@ final class IncidentMarkerLayers {
     /// What `install` plays.
     enum Playback: Equatable {
         /// A burst that started at host time `start`, at model time u0, fading `fading` (each from
-        /// `start` plus its offset, as in `IncidentMarker.Motion.burst`).
-        case burst(start: CFTimeInterval, u0: Double, fading: Set<IncidentMarker.Layer>, fadeOffsets: [IncidentMarker.Layer: Double] = [:])
+        /// `start` plus its offset, as in `IncidentMarker.Motion.burst`), and blending the flames from a lower
+        /// tier's geometry after a tier rise replaced a pending or running burst.
+        case burst(start: CFTimeInterval, u0: Double, fading: Set<IncidentMarker.Layer>, fadeOffsets: [IncidentMarker.Layer: Double] = [:],
+                   flameRise: IncidentMarker.FlameRise? = nil)
         /// The static → ambient entry that started at host time `start` (u = staticPhaseMs there).
         case entry(start: CFTimeInterval)
         case ambient
@@ -303,18 +306,37 @@ final class IncidentMarkerLayers {
         func samples(_ length: Double) -> [Double] { (0...Int((length * fps).rounded())).map { Double($0) / fps } }
 
         switch playback {
-        case .burst(let t0, let u0, let fading, let offsets) where now < t0 + burstS:
-            let p = samples(burstS).map {
-                IncidentMarker.params(tier: tier, artSide: artSide, motion: .burst(age: $0, u0: u0, fading: fading), spec: spec)
+        case .burst(let t0, let u0, let fading, let offsets, let rise) where now < t0 + burstS:
+            func params(_ age: Double) -> IncidentMarker.Params {
+                IncidentMarker.params(tier: tier, artSide: artSide, motion: .burst(age: age, u0: u0, fading: fading, flameRise: rise), spec: spec)
             }
+            let p = samples(burstS).map(params)
             // A pending burst (prepared ahead of its start): ambient plays until it starts.
-            if now < t0 { addAmbient(startHost: now, u: u, parts: [.beaconAlpha, .flames], key: "pending") }
+            if now < t0 { addAmbient(startHost: now, u: u, parts: rise == nil ? [.beaconAlpha, .flames] : [.beaconAlpha], key: "pending") }
             add(keyframes("opacity", p.map { $0.beaconAlpha }, duration: burstS, repeating: false, fps: 30),
                 to: wedge, key: "burst.opacity", startHost: t0, phase: 0)
-            let paths = p.map(self.paths)
-            for (index, shape) in flames.enumerated() {
-                add(keyframes("path", paths.map { $0[index] }, duration: burstS, repeating: false, fps: 30),
-                    to: shape, key: "burst.path", startHost: t0, phase: 0)
+            if let rise {
+                // Flames after a tier rise: one animation from the event (before the burst, if pending) on the
+                // burst's grid plus the event itself, so the lower tier's geometry shows exactly there.
+                let a0 = min(0, rise.offset)
+                let before: [Double] = samples(-a0).map { a0 + $0 }.filter { $0 < -1e-9 }
+                var ages: [Double] = []
+                for age in (before + samples(burstS) + [rise.offset]).sorted() where age >= a0 && age <= burstS {
+                    if let last = ages.last, age - last < 1e-6 { continue }
+                    ages.append(age)
+                }
+                let paths = ages.map { self.paths(params($0)) }
+                let keyTimes = ages.map { ($0 - a0) / (burstS - a0) }
+                for (index, shape) in flames.enumerated() {
+                    add(keyframes("path", paths.map { $0[index] }, duration: burstS - a0, repeating: false, fps: 30, keyTimes: keyTimes),
+                        to: shape, key: "burst.path", startHost: t0 + a0, phase: 0)
+                }
+            } else {
+                let paths = p.map(self.paths)
+                for (index, shape) in flames.enumerated() {
+                    add(keyframes("path", paths.map { $0[index] }, duration: burstS, repeating: false, fps: 30),
+                        to: shape, key: "burst.path", startHost: t0, phase: 0)
+                }
             }
             let fade = samples(fadeInS).map { IncidentMarker.Motion.burst(age: $0, u0: u0, fading: fading).state(spec).envelope }
             for layer in fading {

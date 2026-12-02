@@ -14,8 +14,9 @@ extension IncidentMarker {
         /// A burst `age` s after it started at model time u0, fading in `fading`; past burstMs it is ambient.
         /// Before it starts (age < 0) it is ambient with the fading layers at opacity 0. A fading layer in
         /// `fadeOffsets` starts its fade that many seconds after the burst (before it, if negative): a
-        /// burst that replaced a running one keeps each layer's fade where it was.
-        case burst(age: Double, u0: Double, fading: Set<Layer>, fadeOffsets: [Layer: Double] = [:])
+        /// burst that replaced a running one keeps each layer's fade where it was. `flameRise` is a tier rise
+        /// that replaced a pending or running burst: the flames keep the lower tier's geometry at the event.
+        case burst(age: Double, u0: Double, fading: Set<Layer>, fadeOffsets: [Layer: Double] = [:], flameRise: FlameRise? = nil)
         /// The static frame easing into ambient, `age` s after suppression ended; the epoch is re-seated so
         /// u = staticPhaseMs + age. Past settleMs it is ambient.
         case entry(age: Double)
@@ -28,7 +29,7 @@ extension IncidentMarker {
             switch self {
             case .still: return (spec.ambient.staticPhaseMs / 1000, 1, 1, 1)
             case .ambient(let u): return (u, 1, 0, 1)
-            case .burst(let age, let u0, _, _):
+            case .burst(let age, let u0, _, _, _):
                 let a = min(max(age, 0), burst)
                 // Ambient -> burst over the first settleMs, burst -> ambient over the last settleMs.
                 let w = a < settle ? 1 - a / settle : max(0, (a - (burst - settle)) / settle)
@@ -40,23 +41,43 @@ extension IncidentMarker {
         }
 
         public var fading: Set<Layer> {
-            if case .burst(_, _, let fading, _) = self { return fading }
+            if case .burst(_, _, let fading, _, _) = self { return fading }
             return []
         }
 
         /// Each fading layer's fade-in envelope: its own fade age through the fade-in curve.
         public func opacities(_ spec: IncidentMarkerSpec = .standard) -> [Layer: Double] {
-            guard case .burst(let age, _, let fading, let offsets) = self else { return [:] }
+            guard case .burst(let age, _, let fading, let offsets, _) = self else { return [:] }
             let fadeIn = spec.timing.fadeInMs / 1000
             return Dictionary(uniqueKeysWithValues: fading.map { layer in
                 let a = age - (offsets[layer] ?? 0)
                 return (layer, a < fadeIn ? IncidentMarker.ease(max(a, 0) / fadeIn, spec.timing.fadeInCurve) : 1)
             })
         }
+
+        /// How far the flames are from the rise's lower tier to the shown tier (1 = the shown tier's).
+        public func flameRiseWeight(_ spec: IncidentMarkerSpec = .standard) -> Double {
+            guard case .burst(let age, _, _, _, let rise?) = self else { return 1 }
+            return min(1, max(0, (age - rise.offset) / (spec.timing.settleMs / 1000)))
+        }
+    }
+
+    /// A tier rise while a burst was pending or running (major → critical): the flames shown at the event
+    /// were `from`'s, so their geometry (tongue height and width) blends linearly to the shown tier's over
+    /// settleMs from `offset` s after the burst start (before it, if negative). The flicker phase, lean and
+    /// opacity are the shown motion's either way; the topology is the same, so every value is in between.
+    public struct FlameRise: Equatable, Sendable {
+        public var from: Tier
+        public var offset: Double
+        public init(from: Tier, offset: Double) {
+            self.from = from
+            self.offset = offset
+        }
     }
 
     public struct Puff: Equatable, Sendable { public var cx, cy, r, alpha: Double }
-    public struct FlameShape: Equatable, Sendable { public var height, lean: Double }
+    /// One tongue: its height and lean, and its half width (all scaled by the nested layer).
+    public struct FlameShape: Equatable, Sendable { public var height, lean, halfWidth: Double }
 
     /// Everything a renderer needs. Flame values are per nested layer, then per tongue, already scaled by
     /// the layer. Puffs list the moving stream first, then the four static puffs; unused ones have alpha 0.
@@ -79,7 +100,8 @@ extension IncidentMarker {
             return Params(
                 beaconAngle: l(a.beaconAngle, b.beaconAngle), beaconAlpha: l(a.beaconAlpha, b.beaconAlpha),
                 glowAlpha: l(a.glowAlpha, b.glowAlpha), glowRadius: l(a.glowRadius, b.glowRadius), lampAlpha: l(a.lampAlpha, b.lampAlpha),
-                flames: zip(a.flames, b.flames).map { zip($0, $1).map { FlameShape(height: l($0.height, $1.height), lean: l($0.lean, $1.lean)) } },
+                flames: zip(a.flames, b.flames).map { zip($0, $1).map { FlameShape(height: l($0.height, $1.height), lean: l($0.lean, $1.lean),
+                                                                             halfWidth: l($0.halfWidth, $1.halfWidth)) } },
                 puffs: zip(a.puffs, b.puffs).map { Puff(cx: l($0.cx, $1.cx), cy: l($0.cy, $1.cy), r: l($0.r, $1.r), alpha: l($0.alpha, $1.alpha)) },
                 envelope: l(a.envelope, b.envelope), fading: a.fading,
                 opacities: a.opacities.reduce(into: [:]) { $0[$1.key] = l($1.value, b.opacities[$1.key] ?? $1.value) })
@@ -104,7 +126,7 @@ extension IncidentMarker {
         var wave = f.waveOffset
         for w in f.waves { wave += w.amp * sin(2 * .pi * (time / w.periodS + w.phaseMul * phase)) }
         return FlameShape(height: t.height * (f.heightBase + f.heightAmp * wave),
-                          lean: (leanUnits ?? f.leanUnits) * sin(2 * .pi * (time / f.leanPeriodS + phase)))
+                          lean: (leanUnits ?? f.leanUnits) * sin(2 * .pi * (time / f.leanPeriodS + phase)), halfWidth: t.halfWidth)
     }
 
     /// Ambient flames (unscaled by the nested layer) at u.
@@ -123,7 +145,7 @@ extension IncidentMarker {
         let a = ambientFlame(t, u: k * step, lag: lag, lean: lean, spec: spec)
         guard f > 1e-9 else { return a }
         let b = ambientFlame(t, u: (k + 1) * step, lag: lag, lean: lean, spec: spec)
-        return FlameShape(height: a.height + (b.height - a.height) * f, lean: a.lean + (b.lean - a.lean) * f)
+        return FlameShape(height: a.height + (b.height - a.height) * f, lean: a.lean + (b.lean - a.lean) * f, halfWidth: a.halfWidth)
     }
 
     /// One stream puff at `age` (0...1 of its life), before the static weight.
@@ -164,7 +186,19 @@ extension IncidentMarker {
         let lampAlpha = lerp(lerp(pulseSpec.lamp.alpha[0], pulseSpec.lamp.alpha[1], pulse), 0, ws)
 
         var flames: [[FlameShape]] = []
-        let tongues = spec.tongues(tier, artSide: artSide)
+        var tongues = spec.tongues(tier, artSide: artSide)
+        if case .burst(_, _, _, _, let rise?) = motion, rise.from < tier {
+            // Flicker and the static term scale with the tongue height, so this is the two tiers' lerp.
+            let from = spec.tongues(rise.from, artSide: artSide), w = motion.flameRiseWeight(spec)
+            if from.count == tongues.count {
+                tongues = zip(from, tongues).map { a, b in
+                    var t = b
+                    t.height = lerp(a.height, b.height, w)
+                    t.halfWidth = lerp(a.halfWidth, b.halfWidth, w)
+                    return t
+                }
+            }
+        }
         if !tongues.isEmpty {
             let lean = spec.ambientLeanUnits(artSide: artSide)
             let bursting: Bool = { if case .burst = motion { return true }; return false }()
@@ -176,7 +210,7 @@ extension IncidentMarker {
                                      : ambientFlame(t, u: s.u, lag: lag, lean: lean, spec: spec)
                     let h = lerp(lerp(b.height, a.height, wb), t.height * spec.static.flameHeightFactor, ws)
                     let leanNow = lerp(lerp(b.lean, a.lean, wb), spec.static.flameLean, ws)
-                    return FlameShape(height: h * layer.height, lean: leanNow * layer.height)
+                    return FlameShape(height: h * layer.height, lean: leanNow * layer.height, halfWidth: t.halfWidth * layer.width)
                 })
             }
         }
@@ -209,7 +243,7 @@ extension IncidentMarker {
         let (c1, c2, tipLean) = (flames.shape.leftControl1, flames.shape.leftControl2, flames.shape.tipLeanFactor)
         let path = CGMutablePath()
         for (t, f) in zip(spec.tongues(tier, artSide: artSide), shapes) {
-            let h = f.height, lean = f.lean, w = t.halfWidth * layer.width
+            let h = f.height, lean = f.lean, w = f.halfWidth
             path.move(to: CGPoint(x: t.cx - w, y: baseY))
             path.addCurve(to: CGPoint(x: t.cx + lean, y: baseY - h),
                           control1: CGPoint(x: t.cx + c1[0] * w, y: baseY - c1[1] * h),

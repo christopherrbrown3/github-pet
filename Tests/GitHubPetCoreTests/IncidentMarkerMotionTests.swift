@@ -12,7 +12,7 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
     case (.still?, .still): return true
     case (.ambient(let x)?, .ambient(let y)): return abs(x - y) < 1e-9
     case (.entry(let x)?, .entry(let y)): return abs(x - y) < 1e-9
-    case (.burst(let x, let u, let f, let o)?, .burst(let y, let v, let g, let p)): return abs(x - y) < 1e-9 && abs(u - v) < 1e-9 && f == g
+    case (.burst(let x, let u, let f, let o, _)?, .burst(let y, let v, let g, let p, _)): return abs(x - y) < 1e-9 && abs(u - v) < 1e-9 && f == g
         && o.count == p.count && o.allSatisfy { abs($0.value - (p[$0.key] ?? .nan)) < 1e-9 }
     default: return false
     }
@@ -187,12 +187,68 @@ private func close(_ a: IncidentMarker.Motion?, _ b: IncidentMarker.Motion) -> B
         #expect(IncidentMarker.layers(tier2).allSatisfy { last.opacity($0) == 1 })
     }
 
+    /// Major → critical while a major burst is pending or running (#179 review): the flames shown at the
+    /// event are major's, then blend to critical's over settleMs with the motion's own phase and opacity;
+    /// a blend under way carries over a further event; a drop never blends.
+    @Test(arguments: [0.05, 0.25, 3.1, 5.8])
+    func anInterruptedTierRiseBlendsTheFlamesFromWhatWasShown(at: Double) {
+        var d = driver()
+        d.incidentEvent(fromTier: nil, now: t0)
+        let now = t0 + at, settle = IncidentMarkerSpec.standard.timing.settleMs / 1000
+        for side in [64.0, 128, 256] {
+            let before = IncidentMarker.params(tier: .major, artSide: side, motion: d.motion(at: now, tier: .major)!)
+            var e = d
+            e.incidentEvent(fromTier: .major, now: now)
+            #expect(e.burst?.flamesFrom == .major && e.burst?.flamesBlendStart == now)
+            let after = IncidentMarker.params(tier: .critical, artSide: side, motion: e.motion(at: now, tier: .critical)!)
+            let atEvent = zip(before.flames, after.flames).flatMap { zip($0, $1).map {
+                max(abs($0.height - $1.height), abs($0.lean - $1.lean), abs($0.halfWidth - $1.halfWidth)) } }.max() ?? .infinity
+            #expect(atEvent < 1e-9, "major's geometry at the event, \(side)")
+            #expect(abs(before.opacity(.flames) - after.opacity(.flames)) < 1e-9)
+            // In between: the two tiers' flames at the same motion (phase), weighted by the elapsed blend.
+            for t in stride(from: 0.0, through: 0.9, by: 0.05) {
+                let motion = e.motion(at: now + t, tier: .critical)!, w = min(1, t / settle)
+                guard case .burst(let age, let u0, let fading, let offsets, _) = motion else { continue }
+                let plain = IncidentMarker.Motion.burst(age: age, u0: u0, fading: fading, fadeOffsets: offsets)
+                let major = IncidentMarker.params(tier: .major, artSide: side, motion: plain)
+                let critical = IncidentMarker.params(tier: .critical, artSide: side, motion: plain)
+                let wanted = IncidentMarker.Params.lerp(major, critical, w)
+                let shown = IncidentMarker.params(tier: .critical, artSide: side, motion: motion)
+                let diff = zip(shown.flames, wanted.flames).flatMap { zip($0, $1).map {
+                    max(abs($0.height - $1.height), abs($0.lean - $1.lean), abs($0.halfWidth - $1.halfWidth)) } }.max() ?? .infinity
+                #expect(diff < 1e-9, "blend \(w) at \(t) s, \(side)")
+                #expect(shown.opacities == critical.opacities)
+            }
+            // A further event mid-blend keeps it; a drop to major shows major's flames at once.
+            var f = e
+            f.incidentEvent(fromTier: .critical, now: now + 0.2)
+            #expect(f.burst?.flamesFrom == .major && f.burst?.flamesBlendStart == now)
+            if case .burst(_, _, _, _, let rise) = e.motion(at: now + 0.2, tier: .major) { #expect(rise == nil) }
+        }
+    }
+
+    /// The blend's flames stay inside the keep-out at every size: between the two tiers' tongues.
+    @Test func anInterruptedTierRiseStaysInsideTheKeepOut() {
+        let spec = IncidentMarkerSpec.standard, band = spec.keepOut.topBandMaxY
+        for side in [64.0, 128, 256] {
+            for offset in [-0.05, 0.0, 0.25, 3.1] {
+                let rise = IncidentMarker.FlameRise(from: .major, offset: offset)
+                for i in -6...(Int(6.2 * 60)) {
+                    let m = IncidentMarker.params(tier: .critical, artSide: side,
+                                                  motion: .burst(age: Double(i) / 60, u0: 3.37, fading: [.smoke], flameRise: rise))
+                    #expect(IncidentMarker.topmostY(tier: .critical, artSide: side, params: m) >= band)
+                    for f in m.flames.first ?? [] { #expect(spec.flames.baseY - f.height >= spec.flames.maxTip.criticalMinY) }
+                }
+            }
+        }
+    }
+
     @Test func aBurstDuringTheEntryStartsAtOnce() {
         var d = driver(suppressed: true)
         d.recompute(shown: true, visible: true, suppressed: false, now: t0 + 5)
         d.incidentEvent(fromTier: .major, now: t0 + 5.2)
         #expect(d.entryStart == nil)
-        if case .burst(_, let u0, _, _) = d.motion(at: t0 + 5.3, tier: .critical) { #expect(abs(u0 - 2.6) < 1e-9) }
+        if case .burst(_, let u0, _, _, _) = d.motion(at: t0 + 5.3, tier: .critical) { #expect(abs(u0 - 2.6) < 1e-9) }
         else { Issue.record("expected the burst") }
     }
 }

@@ -209,7 +209,9 @@ missing, empty or invalid `AppIcon.icns`, a wrong `CFBundleIconFile` and `LSUIEl
   were not showing before (all of them for a first incident; flames on minor → major; smoke on
   major → critical). The first and last 600 ms blend parameters from and to ambient, so a burst
   starts and ends on ambient as Core Animation shows it (the 0.1 s keyframe grid, so a tier rise at
-  any phase has no step). Under suppression the marker shows its static frame as explicit model
+  any phase has no step). A major → critical rise while a burst is pending or running keeps the major
+  flames shown at the event and blends their tongue height and width to critical's over 600 ms, in
+  the same keyframes (`IncidentMarker.FlameRise`; phase, lean and opacity unchanged). Under suppression the marker shows its static frame as explicit model
   values with no animations; when suppression ends a 600 ms entry eases from the static frame into
   ambient. Hidden or occluded: no animations at all; reveal resumes ambient at the current model time.
 - Rendering: the live marker is a Core Animation layer tree (`IncidentMarkerLayers` in

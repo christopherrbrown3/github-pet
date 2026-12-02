@@ -164,6 +164,55 @@ import Testing
         #expect(shown().opacities.allSatisfy { $0 > 0.997 }, "the carried fade-in completes")
     }
 
+    /// Major → critical while a major burst is pending or running (#179 review): the view rebuilds the tree
+    /// for critical, and its flames start on the geometry the major tree was presenting, with the opacity
+    /// and sweep it had, then blend to critical's on the render server (one install, no timer).
+    @Test(arguments: [0.05, 0.25, 3.1, 5.8])
+    func anInterruptedTierRiseKeepsTheShownFlamesThenBlendsToCritical(at: Double) {
+        let H = Self.H, m0 = Date(timeIntervalSinceReferenceDate: 1024), settle = 0.6
+        var driver = IncidentMarkerDriver()
+        driver.recompute(shown: true, visible: true, suppressed: false, now: m0)
+        driver.incidentEvent(fromTier: nil, now: m0)
+        let major = IncidentMarkerLayers(tier: .major, artSide: 256, appearance: .light, scale: 2)
+        let s1 = Scrub(major)
+        IncidentMarkerLayerView.play(major, driver: driver, tier: .major, markerNow: m0, hostNow: H)
+        func opacities(_ layers: IncidentMarkerLayers) -> [Float] {
+            [IncidentMarkerLayers.Group.beacon, .flames, .siren].map { (layers.groups[$0]!.presentation() ?? layers.groups[$0]!).opacity }
+                + [(layers.wedge.presentation() ?? layers.wedge).opacity]
+        }
+        s1.at(H + at)
+        let flamesBefore = s1.flamePoints(), opacityBefore = opacities(major), angleBefore = s1.angle()
+
+        driver.incidentEvent(fromTier: .major, now: m0 + at)
+        let critical = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)
+        let s2 = Scrub(critical)
+        IncidentMarkerLayerView.play(critical, driver: driver, tier: .critical, markerNow: m0 + at, hostNow: H + at)
+        let animations = critical.animationCount
+        s2.at(H + at)
+        #expect(step(flamesBefore, s2.flamePoints()) < 0.05, "the major flames shown at \(at) s carry over")
+        for (a, b) in zip(opacityBefore, opacities(critical)) { #expect(abs(a - b) < 0.003, "opacity \(a) → \(b) at \(at) s") }
+        #expect(abs(s2.angle() - angleBefore) < 0.01)
+
+        // Mid-blend and after it, the presented flames are the model's: between the tiers, then critical's.
+        func plain(_ t: Double) -> (blended: IncidentMarker.Params, critical: IncidentMarker.Params) {
+            let motion = driver.motion(at: m0 + at + t, tier: .critical)!
+            guard case .burst(let age, let u0, let fading, let offsets, _) = motion else { fatalError("expected the burst") }
+            return (IncidentMarker.params(tier: .critical, artSide: 256, motion: motion),
+                    IncidentMarker.params(tier: .critical, artSide: 256, motion: .burst(age: age, u0: u0, fading: fading, fadeOffsets: offsets)))
+        }
+        for t in [settle / 2, settle + 0.2] {
+            s2.at(H + at + t)
+            #expect(step(s2.flamePoints(), critical.paths(plain(t).blended).flatMap { Self.points($0) }) < 0.05, "\(t) s after the rise")
+        }
+        #expect(flameHeightGap(plain(settle / 2).blended, plain(settle / 2).critical) > 5, "halfway, short of critical's flames")
+        #expect(flameHeightGap(plain(settle + 0.2).blended, plain(settle + 0.2).critical) < 1e-9, "critical's flames once blended")
+        #expect(critical.animationCount == animations, "the render server plays the blend; nothing is added after the install")
+    }
+
+    private func flameHeightGap(_ a: IncidentMarker.Params, _ b: IncidentMarker.Params) -> Double {
+        zip(a.flames, b.flames).flatMap { zip($0, $1).map { abs($0.height - $1.height) } }.max() ?? 0
+    }
+
     @Test func entryStartsOnTheStaticFrame() {
         let H = Self.H
         let layers = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)

@@ -64,11 +64,17 @@ public struct IncidentMarker: Equatable, Sendable {
         /// Fade-in starts that differ from `start`: a burst that replaced a running one keeps the fade of
         /// the layers that one was fading in and fades the layers new to it in from their own start.
         public var fades: [Layer: Date]
+        /// A tier rise that replaced a pending or running burst: the flames shown then were `flamesFrom`'s,
+        /// and they blend to the shown tier's from `flamesBlendStart` (`Motion.FlameRise`).
+        public var flamesFrom: Tier?
+        public var flamesBlendStart: Date?
 
-        public init(start: Date, fromTier: Tier?, fades: [Layer: Date] = [:]) {
+        public init(start: Date, fromTier: Tier?, fades: [Layer: Date] = [:], flamesFrom: Tier? = nil, flamesBlendStart: Date? = nil) {
             self.start = start
             self.fromTier = fromTier
             self.fades = fades
+            self.flamesFrom = flamesFrom
+            self.flamesBlendStart = flamesBlendStart
         }
     }
 
