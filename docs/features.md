@@ -1,6 +1,6 @@
 # GitHub Pet features
 
-The detail behind the [README](../README.md). Everything here describes the Beta 8 app. GitHub Pet is
+The detail behind the [README](../README.md). Everything here describes the Beta 9 app. GitHub Pet is
 read-only: every item opens on github.com, and nothing is approved, merged or changed from the app.
 
 ## The Inbox
@@ -60,7 +60,8 @@ Error text from `gh` or GitHub is classified rather than shown, so it can't leak
   after 15 quiet minutes.
 - **Firefighter during GitHub incidents.** When an incident appears the pet puts on a helmet and keeps it
   on while GitHub reports the incident (stale or failed status hides it), then sprays the fire out and takes it off. Clicks, drags and drops still
-  play, wearing the helmet; other animations wait until the incident is over.
+  play, wearing the helmet. The outage marker keeps animating after the initial burst, with flames, smoke and a pulsing siren
+  according to severity. Reduce Motion holds the marker still.
 - **Count badge and hover summary.** The badge shows how many items need you; hover for the newest.
 - **Optional.** Hide the pet in Settings; monitoring and the Inbox keep working, and the menu-bar icon then
   shows the same count the badge would (`?`, `99+` and stale or partial rules included; nothing when
@@ -131,8 +132,7 @@ are verified with an EdDSA signature before they're unpacked. See [Updates](upda
 
 ## Known limits
 
-- **In-app updates work from Beta 4 onward.** Beta 5, Beta 6 and Beta 7 were delivered that way; the Beta 7 to Beta 8 update is first exercised by this release. Earlier
-  betas install by hand.
+- **In-app updates work from Beta 4 onward.** Beta 9 is offered in the app once the signed beta feed is published. Earlier betas install by hand.
 - **Intel.** The app is universal (Apple Silicon and Intel). The Intel half is checked in CI under
   Rosetta, not on Intel hardware.
 - **Not notarized.** Ad-hoc signed builds need **Open Anyway** on first launch
