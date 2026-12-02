@@ -2,7 +2,15 @@
 // Draws incident-marker.json with CoreGraphics behind real mascot frames.
 // These are design previews, not native MascotView renders.
 //
-// Usage: swift docs/design/incidents/render-incident-preview.swift <repo-root> <out-dir> [checks]
+// The model below (Motion -> Params) is the reference for the native renderer: one model time u per
+// marker epoch, evaluated the same way for the burst, the static->ambient entry, ambient and the static
+// frame. Native fixed-date snapshots and every Core Animation keyframe are samples of this model.
+//
+// Usage (build with -O; flash-composites.sh does this):
+//   render-incident-preview <repo-root> <out-dir>                 previews + checks
+//   render-incident-preview <repo-root> <out-dir> checks          checks only
+//   render-incident-preview <repo-root> <out-dir> frames <dir> <skin> <size>
+//                                                                 full-cadence PNG composites for flash-check
 
 import CoreGraphics
 import Foundation
@@ -10,7 +18,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 let args = CommandLine.arguments
-guard (3...4).contains(args.count) else { fatalError("usage: render-incident-preview.swift <repo-root> <out-dir> [checks]") }
+guard args.count >= 3 else { fatalError("usage: render-incident-preview <repo-root> <out-dir> [checks | frames <dir> <skin> <size>]") }
 let root = URL(fileURLWithPath: args[1])
 let outDir = URL(fileURLWithPath: args[2])
 try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -21,6 +29,7 @@ let spec = try JSONSerialization.jsonObject(
 func dict(_ o: Any?) -> [String: Any] { o as! [String: Any] }
 func num(_ o: Any?) -> CGFloat { CGFloat((o as! NSNumber).doubleValue) }
 func nums(_ o: Any?) -> [CGFloat] { (o as! [NSNumber]).map { CGFloat($0.doubleValue) } }
+func seconds(_ o: Any?) -> Double { Double(num(o)) / 1000 }
 
 func loadImage(_ path: String) -> CGImage {
     let src = CGImageSourceCreateWithURL(root.appendingPathComponent(path) as CFURL, nil)!
@@ -45,7 +54,22 @@ func tongues(_ tier: String, size: Int) -> [Tongue] {
     }
 }
 
+func flameLayers(size: Int) -> [[String: Any]] {
+    let allowed = (dict(spec["sizeOverrides"])["\(size)"] as? [String: Any])?["nestedScaleTokens"] as? [String]
+    return (dict(spec["flames"])["nestedScales"] as! [[String: Any]]).filter { allowed?.contains($0["token"] as! String) ?? true }
+}
+
 let ambient = dict(spec["ambient"])
+let timing = dict(spec["timing"])
+let join = dict(ambient["join"])
+let staticSpec = dict(spec["static"])
+let burstS = seconds(timing["burstMs"]), settleS = seconds(timing["settleMs"]), fadeInS = seconds(timing["fadeInMs"])
+let burstFrameS = 1 / Double(num(timing["fps"]))
+let loopS = seconds(ambient["loopMs"])
+let ambientFrameS = 1 / Double(num(ambient["fps"]))
+let staticPhaseS = seconds(ambient["staticPhaseMs"])
+let ambientSpeed = 360 / seconds(dict(ambient["beaconSweep"])["periodMs"])
+let startAngle = Double(num(dict(ambient["beaconSweep"])["startAngleDeg"]))
 
 /// One flicker formula (flames.flicker for the burst, ambient.flames between bursts).
 /// `lag` is the nested layer's phase lag (ambient only); `leanUnits` overrides the set's lean.
@@ -61,45 +85,6 @@ func flicker(_ t: Tongue, time: Double, set f: [String: Any], lag: CGFloat = 0, 
     return (h, lean)
 }
 
-/// What to draw at an instant. `still` is the static frame. Otherwise `time` drives flames and smoke,
-/// `ambientWeight` lerps burst parameters (0) to ambient ones (1), `angle` is the sweep angle and
-/// `envelope` the new-incident fade-in opacity.
-struct Motion {
-    var still = false
-    var time: Double = 0
-    var ambientWeight: CGFloat = 1
-    var angle: CGFloat = -90
-    var envelope: CGFloat = 1
-
-    static let staticFrame = Motion(still: true)
-
-    /// A new incident's burst, `time` s after it started; past burstMs it is the ambient loop that follows.
-    static func burst(_ time: Double) -> Motion {
-        let timing = dict(spec["timing"])
-        let duration = Double(num(timing["burstMs"])) / 1000, settle = Double(num(timing["settleMs"])) / 1000
-        let fadeIn = Double(num(timing["fadeInMs"])) / 1000
-        let burstSpeed = 360 / (Double(num(dict(spec["beaconSweep"])["periodMs"])) / 1000)
-        let ambientSpeed = 360 / (Double(num(dict(ambient["beaconSweep"])["periodMs"])) / 1000)
-        // The sweep angle is the integral of its speed, eased linearly from burst to ambient over the settle.
-        let steady = min(time, duration - settle)
-        var angle = -90 + burstSpeed * steady
-        let ramp = min(max(time - (duration - settle), 0), settle)
-        angle += burstSpeed * ramp - (burstSpeed - ambientSpeed) * ramp * ramp / (2 * settle)
-        angle += ambientSpeed * max(time - duration, 0)
-        let weight = min(max((time - (duration - settle)) / settle, 0), 1)
-        let envelope = time < fadeIn ? cubicBezierEase(CGFloat(time / fadeIn), nums(timing["fadeInCurve"])) : 1
-        return Motion(time: time, ambientWeight: CGFloat(weight),
-                      angle: CGFloat(angle.truncatingRemainder(dividingBy: 360)), envelope: envelope)
-    }
-
-    /// The ambient loop with no burst before it (baseline, resume, reveal).
-    static func ambientLoop(_ time: Double) -> Motion {
-        let sweep = dict(ambient["beaconSweep"])
-        let angle = num(sweep["startAngleDeg"]) + CGFloat(time * 1000 / Double(num(sweep["periodMs"]))) * 360
-        return Motion(time: time, ambientWeight: 1, angle: angle.truncatingRemainder(dividingBy: 360))
-    }
-}
-
 func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
 
 func cubicBezierEase(_ x: CGFloat, _ c: [CGFloat]) -> CGFloat {
@@ -112,20 +97,183 @@ func cubicBezierEase(_ x: CGFloat, _ c: [CGFloat]) -> CGFloat {
     return b((lo + hi) / 2, c[1], c[3])
 }
 
-// Draws the marker for one tier into ctx, already transformed to canvas units.
-func drawMarker(_ ctx: CGContext, tier: String, appearance: String, size: Int, motion: Motion, unitsPerPt: CGFloat) {
+/// The marker's state at an instant. `u` is model time in seconds since the marker epoch (ambient.clock).
+enum Motion {
+    /// The static frame (Reduce Motion, quiet hours, snooze).
+    case still
+    /// Ambient at model time u.
+    case ambient(u: Double)
+    /// A new incident's burst, `age` s after it started at model time u0; past burstMs it is ambient.
+    case burst(age: Double, u0: Double)
+    /// The static frame easing into ambient, `age` s after suppression ended; the epoch is re-seated so
+    /// u = staticPhaseMs + age. Past settleMs it is ambient.
+    case entry(age: Double)
+
+    static func newIncident(_ age: Double) -> Motion { .burst(age: age, u0: 0) }
+
+    /// Model time, the burst-vs-ambient weight (1 = ambient), the static weight (1 = static frame) and
+    /// the fade-in envelope.
+    var state: (u: Double, ambientWeight: CGFloat, staticWeight: CGFloat, envelope: CGFloat) {
+        switch self {
+        case .still: return (staticPhaseS, 1, 1, 1)
+        case .ambient(let u): return (u, 1, 0, 1)
+        case .burst(let age, let u0):
+            let a = min(max(age, 0), burstS)
+            // Ambient -> burst over the first settleMs, burst -> ambient over the last settleMs.
+            let w = a < settleS ? 1 - a / settleS : max(0, (a - (burstS - settleS)) / settleS)
+            let envelope = age < fadeInS ? cubicBezierEase(CGFloat(max(age, 0) / fadeInS), nums(timing["fadeInCurve"])) : 1
+            return (u0 + age, CGFloat(w), 0, envelope)
+        case .entry(let age):
+            return (staticPhaseS + age, 1, CGFloat(max(0, 1 - age / settleS)), 1)
+        }
+    }
+}
+
+/// The sweep angle at model time u. The burst sweeps at the same rate (beaconSweep.periodMs), so the angle
+/// never depends on whether a burst is running.
+func ambientAngle(_ u: Double) -> Double { startAngle + ambientSpeed * u }
+
+struct Puff { var cx, cy, r, alpha: CGFloat }
+struct FlameShape { var height, lean: CGFloat }
+
+/// Everything drawMarker needs. Flame values are per nested layer, then per tongue, already scaled by the
+/// layer. Puffs list the moving stream first, then the four static puffs; unused ones have alpha 0.
+struct Params {
+    var beaconAngle, beaconAlpha: CGFloat
+    var glowAlpha, glowRadius, lampAlpha: CGFloat
+    var flames: [[FlameShape]]
+    var puffs: [Puff]
+    var envelope: CGFloat
+
+    /// Linear interpolation of every value: what Core Animation does between two keyframes.
+    static func lerp(_ a: Params, _ b: Params, _ t: CGFloat) -> Params {
+        func l(_ x: CGFloat, _ y: CGFloat) -> CGFloat { x + (y - x) * t }
+        return Params(
+            beaconAngle: l(a.beaconAngle, b.beaconAngle), beaconAlpha: l(a.beaconAlpha, b.beaconAlpha),
+            glowAlpha: l(a.glowAlpha, b.glowAlpha), glowRadius: l(a.glowRadius, b.glowRadius), lampAlpha: l(a.lampAlpha, b.lampAlpha),
+            flames: zip(a.flames, b.flames).map { zip($0, $1).map { FlameShape(height: l($0.height, $1.height), lean: l($0.lean, $1.lean)) } },
+            puffs: zip(a.puffs, b.puffs).map { Puff(cx: l($0.cx, $1.cx), cy: l($0.cy, $1.cy), r: l($0.r, $1.r), alpha: l($0.alpha, $1.alpha)) },
+            envelope: l(a.envelope, b.envelope))
+    }
+}
+
+/// The shared model: the marker's drawn values for one tier at one instant. `wrapFrom` is the model time
+/// of the previous keyframe; a puff that wraps between it and u keeps counting up to age 1 instead (each
+/// puff's own animation restarts at its repeat boundary, never mid-interpolation).
+func params(tier: String, size: Int, motion: Motion, wrapFrom: Double? = nil) -> Params {
+    let s = motion.state
+    let wb = s.ambientWeight, ws = s.staticWeight
+    let still: Bool = { if case .still = motion { return true }; return false }()
+
+    let sweep = dict(spec["beaconSweep"])
+    let angle = still ? num(staticSpec["beaconAngleDeg"]) : CGFloat(ambientAngle(s.u))
+    let beaconAlpha = lerp(lerp(num(sweep["alpha"]), num(dict(ambient["beaconSweep"])["alpha"]), wb), num(staticSpec["beaconAlpha"]), ws)
+
+    let pulseSpec = dict(ambient["siren"]), glow = dict(dict(spec["siren"])["glow"])
+    let pulse = 0.5 + 0.5 * cos((angle - num(pulseSpec["peakAngleDeg"])) * .pi / 180)
+    let glowAlpha = lerp(lerp(nums(pulseSpec["glowAlpha"])[0], nums(pulseSpec["glowAlpha"])[1], pulse), num(glow["alpha"]), ws)
+    let glowRadius = lerp(lerp(nums(pulseSpec["glowRadius"])[0], nums(pulseSpec["glowRadius"])[1], pulse), num(glow["radius"]), ws)
+    let lampAlphas = nums(dict(pulseSpec["lamp"])["alpha"])
+    let lampAlpha = lerp(lerp(lampAlphas[0], lampAlphas[1], pulse), 0, ws)
+
+    var flames: [[FlameShape]] = []
     let tierSpec = dict(dict(spec["tiers"])[tier])
-    let staticSpec = dict(spec["static"])
-    let envelope = motion.envelope
-    let w = motion.ambientWeight
-    let time: Double? = motion.still ? nil : motion.time
+    if let tierFlames = tierSpec["flames"] as? String {
+        let name = String(tierFlames.dropFirst("flames.".count))
+        let burstSet = dict(dict(spec["flames"])["flicker"]), ambientSet = dict(ambient["flames"])
+        let lags = dict(ambientSet["nestedPhaseLag"])
+        let ambientLean = (dict(ambient["sizeOverrides"])["\(size)"] as? [String: Any])?["leanUnits"].map { num($0) }
+        for layer in flameLayers(size: size) {
+            flames.append(tongues(name, size: size).map { t in
+                let b = flicker(t, time: s.u, set: burstSet)
+                let a = flicker(t, time: s.u, set: ambientSet, lag: num(lags[layer["token"] as! String]), leanUnits: ambientLean)
+                let h = lerp(lerp(b.height, a.height, wb), t.height * num(staticSpec["flameHeightFactor"]), ws)
+                let lean = lerp(lerp(b.lean, a.lean, wb), num(staticSpec["flameLean"]), ws)
+                return FlameShape(height: h * num(layer["height"]), lean: lean * num(layer["height"]))
+            })
+        }
+    }
+
+    var puffs: [Puff] = []
+    if tierSpec["smoke"] as? Bool == true {
+        let smoke = dict(spec["smoke"])
+        let override = dict(spec["sizeOverrides"])["\(size)"] as? [String: Any]
+        let minR = num(override?["smokeMinRadius"] ?? 0)
+        let life = seconds(smoke["lifeMs"]), stagger = seconds(smoke["staggerMs"])
+        let count = Int(num(override?["smokeCountPerEmitter"] ?? smoke["countPerEmitter"]))
+        let radii = nums(smoke["radius"]), alphas = nums(smoke["alphaScale"])
+        let curve = nums(dict(smoke["curve"])["motion"])
+        let alphaIn = num(dict(ambient["smoke"])["alphaInFraction"])
+        for e in smoke["emitters"] as! [[String: Any]] {
+            for k in 0..<count {
+                let offset = Double(num(e["phase"])) * stagger + Double(k) * stagger
+                var ageS = (s.u + offset).truncatingRemainder(dividingBy: life)
+                if let wrapFrom { ageS = min(life, (wrapFrom + offset).truncatingRemainder(dividingBy: life) + (s.u - wrapFrom)) }
+                let age = CGFloat(ageS / life)
+                let p = cubicBezierEase(age, curve)
+                let ramp = alphaIn > 0 ? min(1, age / alphaIn) : 1
+                let alpha = (alphas[0] + (alphas[1] - alphas[0]) * age) * ramp * (1 - ws)
+                puffs.append(Puff(cx: num(e["x"]) + num(e["dx"]) * p, cy: num(e["y"]) + num(e["dy"]) * p,
+                                  r: max(minR, radii[0] + (radii[1] - radii[0]) * p), alpha: alpha))
+            }
+        }
+        for still in smoke["static"] as! [[String: Any]] {
+            puffs.append(Puff(cx: num(still["cx"]), cy: num(still["cy"]), r: max(minR, num(still["r"])),
+                              alpha: num(staticSpec["smokeAlphaScale"]) * ws))
+        }
+    }
+    return Params(beaconAngle: angle, beaconAlpha: beaconAlpha, glowAlpha: glowAlpha, glowRadius: glowRadius,
+                  lampAlpha: lampAlpha, flames: flames, puffs: puffs, envelope: s.envelope)
+}
+
+/// The keyframes Core Animation holds around an instant: burst and entry keyframes every timing.fps frame
+/// from their start, ambient keyframes every ambient.fps frame from the start of the ambient segment.
+/// Returns the keyframe before, the one after and the fraction between them.
+func keyframes(_ motion: Motion) -> (Motion, Motion, CGFloat) {
+    func grid(_ x: Double, _ step: Double) -> (Double, Double, CGFloat) {
+        let k = (x / step + 1e-9).rounded(.down)
+        return (k * step, (k + 1) * step, CGFloat(x / step - k))
+    }
+    switch motion {
+    case .still: return (motion, motion, 0)
+    case .ambient(let u):
+        let (a, b, f) = grid(u, ambientFrameS)
+        return (.ambient(u: a), .ambient(u: b), f)
+    case .burst(let age, let u0):
+        if age < burstS {
+            let (a, b, f) = grid(age, burstFrameS)
+            return (.burst(age: a, u0: u0), .burst(age: min(b, burstS), u0: u0), f)
+        }
+        let (a, b, f) = grid(age - burstS, ambientFrameS)
+        return (.burst(age: burstS + a, u0: u0), .burst(age: burstS + b, u0: u0), f)
+    case .entry(let age):
+        if age < settleS {
+            let (a, b, f) = grid(age, burstFrameS)
+            return (.entry(age: a), .entry(age: min(b, settleS)), f)
+        }
+        let (a, b, f) = grid(age - settleS, ambientFrameS)
+        return (.entry(age: settleS + a), .entry(age: settleS + b), f)
+    }
+}
+
+/// What a keyframed renderer draws: `interpolated` lerps between keyframes (Core Animation, route A);
+/// otherwise the frame holds the previous keyframe (a timer at the keyframe rate, route B).
+func keyframedParams(tier: String, size: Int, motion: Motion, interpolated: Bool) -> Params {
+    let (a, b, f) = keyframes(motion)
+    let pa = params(tier: tier, size: size, motion: a)
+    guard interpolated, f > 0 else { return pa }
+    return Params.lerp(pa, params(tier: tier, size: size, motion: b, wrapFrom: a.state.u), f)
+}
+
+// Draws the marker for one tier into ctx, already transformed to canvas units.
+func drawMarker(_ ctx: CGContext, tier: String, appearance: String, size: Int, params m: Params, unitsPerPt: CGFloat) {
+    let envelope = m.envelope
 
     // Beacon sweep.
     let sweep = dict(spec["beaconSweep"])
     let center = nums(sweep["center"])
-    let angle: CGFloat = motion.still ? num(staticSpec["beaconAngleDeg"]) : motion.angle
-    let sweepAlpha = (motion.still ? num(staticSpec["beaconAlpha"])
-                      : lerp(num(sweep["alpha"]), num(dict(ambient["beaconSweep"])["alpha"]), w)) * envelope
+    let angle = m.beaconAngle
+    let sweepAlpha = m.beaconAlpha * envelope
     let width = num(sweep["widthDeg"]), feather = num(sweep["edgeFeatherDeg"]), radius = num(sweep["radius"])
     let steps = 24
     for i in 0..<steps {
@@ -147,51 +295,22 @@ func drawMarker(_ ctx: CGContext, tier: String, appearance: String, size: Int, m
     }
 
     // Smoke.
-    if tierSpec["smoke"] as? Bool == true {
-        let smoke = dict(spec["smoke"])
-        let lobes = smoke["puffCluster"] as! [[String: Any]]
-        let softStart = num(smoke["softEdgeStart"])
-        func puff(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ alpha: CGFloat) {
-            for lobe in lobes {
-                let lr = r * num(lobe["rScale"])
-                let c = CGPoint(x: cx + num(lobe["dx"]) * r, y: cy + num(lobe["dy"]) * r)
-                let col = color(appearance, "incident.smoke", alpha: alpha)
-                let g = CGGradient(colorsSpace: nil, colors: [col, col, col.copy(alpha: 0)!] as CFArray,
-                                   locations: [0, softStart, 1])!
-                ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: lr, options: [])
-            }
-        }
-        let override = dict(spec["sizeOverrides"])["\(size)"] as? [String: Any]
-        let minR = num(override?["smokeMinRadius"] ?? 0)
-        if let time {
-            let life = num(smoke["lifeMs"]) / 1000
-            let count = Int(num(override?["smokeCountPerEmitter"] ?? smoke["countPerEmitter"]))
-            let stagger = num(smoke["staggerMs"]) / 1000
-            let radii = nums(smoke["radius"]), alphas = nums(smoke["alphaScale"])
-            let curve = nums(dict(smoke["curve"])["motion"])
-            let alphaIn = num(dict(ambient["smoke"])["alphaInFraction"])
-            for e in smoke["emitters"] as! [[String: Any]] {
-                for k in 0..<count {
-                    let age = (CGFloat(time) + num(e["phase"]) * stagger + CGFloat(k) * stagger)
-                        .truncatingRemainder(dividingBy: life) / life
-                    let p = cubicBezierEase(age, curve)
-                    let r = max(minR, radii[0] + (radii[1] - radii[0]) * p)
-                    let ramp = alphaIn > 0 ? min(1, age / alphaIn) : 1
-                    let a = (alphas[0] + (alphas[1] - alphas[0]) * age) * ramp * envelope
-                    let cx = num(e["x"]) + num(e["dx"]) * p, cy = num(e["y"]) + num(e["dy"]) * p
-                    puff(cx, cy, r, a)
-                }
-            }
-        } else {
-            for still in smoke["static"] as! [[String: Any]] {
-                let r = max(minR, num(still["r"]))
-                puff(num(still["cx"]), num(still["cy"]), r, num(staticSpec["smokeAlphaScale"]))
-            }
+    let smoke = dict(spec["smoke"])
+    let lobes = smoke["puffCluster"] as! [[String: Any]]
+    let softStart = num(smoke["softEdgeStart"])
+    for puff in m.puffs where puff.alpha > 0 {
+        for lobe in lobes {
+            let lr = puff.r * num(lobe["rScale"])
+            let c = CGPoint(x: puff.cx + num(lobe["dx"]) * puff.r, y: puff.cy + num(lobe["dy"]) * puff.r)
+            let col = color(appearance, "incident.smoke", alpha: puff.alpha * envelope)
+            let g = CGGradient(colorsSpace: nil, colors: [col, col, col.copy(alpha: 0)!] as CFArray,
+                               locations: [0, softStart, 1])!
+            ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: lr, options: [])
         }
     }
 
     // Flames: the fade-in envelope is opacity of the whole flame layer; heights are not scaled.
-    if let tierFlames = tierSpec["flames"] as? String {
+    if let tierFlames = dict(dict(spec["tiers"])[tier])["flames"] as? String {
         ctx.saveGState()
         ctx.setAlpha(envelope)
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -199,27 +318,12 @@ func drawMarker(_ ctx: CGContext, tier: String, appearance: String, size: Int, m
         let baseY = num(flames["baseY"])
         let shape = dict(flames["shape"])
         let c1 = nums(shape["leftControl1"]), c2 = nums(shape["leftControl2"]), tipLean = num(shape["tipLeanFactor"])
-        let override = dict(spec["sizeOverrides"])["\(size)"] as? [String: Any]
-        let allowed = override?["nestedScaleTokens"] as? [String]
-        let layers = (flames["nestedScales"] as! [[String: Any]]).filter { allowed?.contains($0["token"] as! String) ?? true }
-        let tier = String(tierFlames.dropFirst("flames.".count))
-        let burstSet = dict(flames["flicker"]), ambientSet = dict(ambient["flames"])
-        let lags = dict(ambientSet["nestedPhaseLag"])
-        let ambientLean = (dict(ambient["sizeOverrides"])["\(size)"] as? [String: Any])?["leanUnits"].map { num($0) }
-        for (index, layer) in layers.enumerated() {
+        let list = tongues(String(tierFlames.dropFirst("flames.".count)), size: size)
+        for (index, layer) in flameLayers(size: size).enumerated() {
             let path = CGMutablePath()
-            for t in tongues(tier, size: size) {
-                var (h, lean): (CGFloat, CGFloat)
-                if let time {
-                    let b = flicker(t, time: time, set: burstSet)
-                    let a = flicker(t, time: time, set: ambientSet, lag: num(lags[layer["token"] as! String]), leanUnits: ambientLean)
-                    (h, lean) = (lerp(b.height, a.height, w), lerp(b.lean, a.lean, w))
-                } else {
-                    (h, lean) = (t.height * num(staticSpec["flameHeightFactor"]), num(staticSpec["flameLean"]))
-                }
-                h *= num(layer["height"])
+            for (t, f) in zip(list, m.flames[index]) {
+                let h = f.height, lean = f.lean
                 let w = t.halfWidth * num(layer["width"])
-                lean *= num(layer["height"])
                 let tip = CGPoint(x: t.cx + lean, y: baseY - h)
                 path.move(to: CGPoint(x: t.cx - w, y: baseY))
                 path.addCurve(to: tip,
@@ -249,17 +353,11 @@ func drawMarker(_ ctx: CGContext, tier: String, appearance: String, size: Int, m
     ctx.setAlpha(envelope)
     ctx.beginTransparencyLayer(auxiliaryInfo: nil)
     let siren = dict(spec["siren"])
-    let glow = dict(siren["glow"])
-    let gc = nums(glow["center"])
-    // #179: the glow and the dome lamp pulse once per sweep turn (burst and ambient); the static frame keeps siren.glow.
-    let pulseSpec = dict(ambient["siren"])
-    let pulse: CGFloat? = motion.still ? nil : 0.5 + 0.5 * cos((angle - num(pulseSpec["peakAngleDeg"])) * .pi / 180)
-    let glowAlpha = pulse.map { lerp(nums(pulseSpec["glowAlpha"])[0], nums(pulseSpec["glowAlpha"])[1], $0) } ?? num(glow["alpha"])
-    let glowRadius = pulse.map { lerp(nums(pulseSpec["glowRadius"])[0], nums(pulseSpec["glowRadius"])[1], $0) } ?? num(glow["radius"])
-    let glowColor = color(appearance, "incident.beacon", alpha: glowAlpha)
+    let gc = nums(dict(siren["glow"])["center"])
+    let glowColor = color(appearance, "incident.beacon", alpha: m.glowAlpha)
     let glowGradient = CGGradient(colorsSpace: nil, colors: [glowColor, glowColor.copy(alpha: 0)!] as CFArray, locations: [0, 1])!
     ctx.drawRadialGradient(glowGradient, startCenter: CGPoint(x: gc[0], y: gc[1]), startRadius: 0,
-                           endCenter: CGPoint(x: gc[0], y: gc[1]), endRadius: glowRadius, options: [])
+                           endCenter: CGPoint(x: gc[0], y: gc[1]), endRadius: m.glowRadius, options: [])
     let outline = dict(siren["outline"])
     let outlineWidth = max(num(outline["widthUnits"]), num(outline["minWidthPt"]) * unitsPerPt)
     let dome = dict(siren["dome"]), domeRect = nums(dome["rect"]), topRadius = num(dome["topRadius"])
@@ -280,9 +378,9 @@ func drawMarker(_ ctx: CGContext, tier: String, appearance: String, size: Int, m
     let band = nums(dict(dome["band"])["rect"])
     ctx.setFillColor(color(appearance, "incident.siren.domeShade"))
     ctx.fill(CGRect(x: band[0], y: band[1], width: band[2], height: band[3]))
-    if let pulse {
-        let lamp = dict(pulseSpec["lamp"]), lc = nums(lamp["center"]), alphas = nums(lamp["alpha"])
-        let tint = color(appearance, lamp["token"] as! String, alpha: lerp(alphas[0], alphas[1], pulse))
+    if m.lampAlpha > 0 {
+        let lamp = dict(dict(ambient["siren"])["lamp"]), lc = nums(lamp["center"])
+        let tint = color(appearance, lamp["token"] as! String, alpha: m.lampAlpha)
         let g = CGGradient(colorsSpace: nil, colors: [tint, tint, tint.copy(alpha: 0)!] as CFArray,
                            locations: [0, num(lamp["softEdgeStart"]), 1])!
         ctx.drawRadialGradient(g, startCenter: CGPoint(x: lc[0], y: lc[1]), startRadius: 0,
@@ -320,26 +418,31 @@ let scale: CGFloat = 2
 let tiers = ["minor", "major", "critical"]
 let sizes = [64, 128, 256]
 let appearances = ["light", "dark"]
-let ambientFrameS = 1 / Double(num(ambient["fps"]))
-let loopS = Double(num(ambient["loopMs"])) / 1000
-let burstS = Double(num(dict(spec["timing"])["burstMs"])) / 1000
-let burstFrameS = 1 / Double(num(dict(spec["timing"])["fps"]))
+let skins = ["mona-pet-v1", "little-chris-v1"]
 
 /// During an incident the helmet loop (#138 incident-idle) stands in for every mood, so every preview
 /// draws it at the same instant as the marker.
+let imageLock = NSLock()
 var imageCache: [String: CGImage] = [:]
-func helmetFrame(skin: String, time: Double) -> CGImage {
+func helmetFrames(skin: String) -> (frames: [String], durations: [Double]) {
     let manifest = try! JSONSerialization.jsonObject(
         with: Data(contentsOf: root.appendingPathComponent("assets/mascots/\(skin)/manifest.json"))) as! [String: Any]
     let loop = dict(dict(manifest["states"])["incident-idle"])
-    let durations = nums(loop["durationMs"]).map { Double($0) / 1000 }, frames = loop["frames"] as! [String]
-    var t = time.truncatingRemainder(dividingBy: durations.reduce(0, +)), index = 0
-    while t >= durations[index] { t -= durations[index]; index += 1 }
-    let path = "assets/mascots/\(skin)/\(frames[index])"
+    return (loop["frames"] as! [String], nums(loop["durationMs"]).map { Double($0) / 1000 })
+}
+func helmetImage(skin: String, index: Int) -> CGImage {
+    let path = "assets/mascots/\(skin)/\(helmetFrames(skin: skin).frames[index])"
+    imageLock.lock(); defer { imageLock.unlock() }
     if let cached = imageCache[path] { return cached }
     let image = loadImage(path)
     imageCache[path] = image
     return image
+}
+func helmetFrame(skin: String, time: Double) -> CGImage {
+    let (_, durations) = helmetFrames(skin: skin)
+    var t = time.truncatingRemainder(dividingBy: durations.reduce(0, +)), index = 0
+    while t >= durations[index] { t -= durations[index]; index += 1 }
+    return helmetImage(skin: skin, index: index)
 }
 
 func makeContext(_ width: Int, _ height: Int) -> CGContext {
@@ -347,14 +450,16 @@ func makeContext(_ width: Int, _ height: Int) -> CGContext {
               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 }
 
-struct Cell { var tier: String; var motion: Motion; var mascotTime: Double }
+/// One panel: the marker (nil: none) under a mascot frame.
+struct Cell { var tier: String; var params: Params?; var mascot: CGImage }
 
-/// A grid of panels (rows x columns), each the marker under the helmet frame, at `scale` pixels per point.
-func renderGrid(_ grid: [[Cell]], size: Int, appearance: String, skin: String, annotate: Bool = false,
-                scale: CGFloat = scale) -> CGImage {
+/// A grid of panels (rows x columns), each the marker under the helmet frame, at `scale` pixels per point,
+/// with `margin` points around each panel.
+func renderGrid(_ grid: [[Cell]], size: Int, appearance: String, annotate: Bool = false,
+                scale: CGFloat = scale, margin: CGFloat = 8) -> CGImage {
     let s = CGFloat(size)
     let panel = panels[size]!
-    let cellW = panel.width + 16, cellH = panel.lane + s + 16
+    let cellW = panel.width + 2 * margin, cellH = panel.lane + s + 2 * margin
     let width = Int(cellW * CGFloat(grid[0].count) * scale), height = Int(cellH * CGFloat(grid.count) * scale)
     let ctx = makeContext(width, height)
     ctx.setFillColor(backgrounds[appearance]!)
@@ -364,21 +469,23 @@ func renderGrid(_ grid: [[Cell]], size: Int, appearance: String, skin: String, a
     let unitsPerPt = 256 / s
     for (row, cells) in grid.enumerated() {
         for (col, cell) in cells.enumerated() {
-            let originX = CGFloat(col) * cellW + 8 + (panel.width - s) / 2
-            let originY = CGFloat(row) * cellH + 8 + panel.lane
+            let originX = CGFloat(col) * cellW + margin + (panel.width - s) / 2
+            let originY = CGFloat(row) * cellH + margin + panel.lane
             ctx.saveGState()
-            ctx.clip(to: CGRect(x: CGFloat(col) * cellW + 8, y: CGFloat(row) * cellH + 8, width: panel.width, height: panel.lane + s))
+            ctx.clip(to: CGRect(x: CGFloat(col) * cellW + margin, y: CGFloat(row) * cellH + margin, width: panel.width, height: panel.lane + s))
             ctx.translateBy(x: originX, y: originY)
             ctx.scaleBy(x: s / 256, y: s / 256)
-            ctx.saveGState()
-            ctx.clip(to: CGRect(x: -(panel.width - s) / 2 * unitsPerPt, y: num(dict(spec["keepOut"])["topBandMaxY"]),
-                                width: panel.width * unitsPerPt, height: 256))
-            drawMarker(ctx, tier: cell.tier, appearance: appearance, size: size, motion: cell.motion, unitsPerPt: unitsPerPt)
-            ctx.restoreGState()
+            if let params = cell.params {
+                ctx.saveGState()
+                ctx.clip(to: CGRect(x: -(panel.width - s) / 2 * unitsPerPt, y: num(dict(spec["keepOut"])["topBandMaxY"]),
+                                    width: panel.width * unitsPerPt, height: 256))
+                drawMarker(ctx, tier: cell.tier, appearance: appearance, size: size, params: params, unitsPerPt: unitsPerPt)
+                ctx.restoreGState()
+            }
             // Mascot art on top. CGContext draws images y-up, so flip locally.
             ctx.saveGState()
             ctx.translateBy(x: 0, y: 256); ctx.scaleBy(x: 1, y: -1)
-            ctx.draw(helmetFrame(skin: skin, time: cell.mascotTime), in: CGRect(x: 0, y: 0, width: 256, height: 256))
+            ctx.draw(cell.mascot, in: CGRect(x: 0, y: 0, width: 256, height: 256))
             ctx.restoreGState()
             if annotate {
                 ctx.setStrokeColor(CGColor(srgbRed: 0.1, green: 0.45, blue: 1, alpha: 0.9))
@@ -394,10 +501,14 @@ func renderGrid(_ grid: [[Cell]], size: Int, appearance: String, skin: String, a
 
 var written: [String] = []
 
-func writePNG(_ image: CGImage, _ name: String) {
-    let dest = CGImageDestinationCreateWithURL(outDir.appendingPathComponent(name) as CFURL, UTType.png.identifier as CFString, 1, nil)!
+func writePNG(_ image: CGImage, _ url: URL) {
+    let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
     CGImageDestinationAddImage(dest, image, nil)
-    guard CGImageDestinationFinalize(dest) else { fatalError("could not write \(name)") }
+    guard CGImageDestinationFinalize(dest) else { fatalError("could not write \(url.path)") }
+}
+
+func writePreviewPNG(_ image: CGImage, _ name: String) {
+    writePNG(image, outDir.appendingPathComponent(name))
     written.append("\(name) \(image.width)x\(image.height)")
 }
 
@@ -415,22 +526,25 @@ func writeGIF(_ frames: [(image: CGImage, delay: Double)], _ name: String) {
     written.append("\(name) \(frames[0].image.width)x\(frames[0].image.height), \(frames.count) frames, \(bytes / 1024) KiB")
 }
 
+func cells(_ motion: Motion, size: Int, skin: String = "mona-pet-v1", mascotTime: Double) -> [Cell] {
+    tiers.map { Cell(tier: $0, params: params(tier: $0, size: size, motion: motion), mascot: helmetFrame(skin: skin, time: mascotTime)) }
+}
+
 // Contact sheets: rows minor/major/critical; columns static, a new incident's burst at 0.05 s (mid fade-in)
 // and 1.2 s, then the ambient loop at 0.6 s and 1.8 s.
-let sheetColumns: [(label: String, motion: Motion, mascotTime: Double)] = [
-    ("static", .staticFrame, 0), ("burst 0.05 s", .burst(0.05), 0.05), ("burst 1.2 s", .burst(1.2), 1.2),
-    ("ambient 0.6 s", .ambientLoop(0.6), 0.6), ("ambient 1.8 s", .ambientLoop(1.8), 1.8),
+let sheetColumns: [(motion: Motion, mascotTime: Double)] = [
+    (.still, 0), (.newIncident(0.05), 0.05), (.newIncident(1.2), 1.2), (.ambient(u: 0.6), 0.6), (.ambient(u: 1.8), 1.8),
 ]
-func sheet(size: Int, appearance: String, skin: String = "mona-pet-v1", annotate: Bool = false) -> CGImage {
-    renderGrid(tiers.map { tier in sheetColumns.map { Cell(tier: tier, motion: $0.motion, mascotTime: $0.mascotTime) } },
-               size: size, appearance: appearance, skin: skin, annotate: annotate)
+func sheet(size: Int, appearance: String, annotate: Bool = false) -> CGImage {
+    let columns = sheetColumns.map { cells($0.motion, size: size, mascotTime: $0.mascotTime) }
+    return renderGrid(tiers.indices.map { row in columns.map { $0[row] } }, size: size, appearance: appearance, annotate: annotate)
 }
 
 /// The ambient loop with no burst: one loop at ambient.fps, tiers side by side. 256 pt GIFs are 1x to keep
 /// the repository light.
 func ambientGIF(size: Int, appearance: String, skin: String) -> [(image: CGImage, delay: Double)] {
     stride(from: 0.0, to: loopS - 1e-9, by: ambientFrameS).map { t in
-        (renderGrid([tiers.map { Cell(tier: $0, motion: .ambientLoop(t), mascotTime: t) }], size: size, appearance: appearance, skin: skin,
+        (renderGrid([cells(.ambient(u: t), size: size, skin: skin, mascotTime: t)], size: size, appearance: appearance,
                     scale: size >= 256 ? 1 : scale), ambientFrameS)
     }
 }
@@ -441,64 +555,90 @@ func joinGIF(size: Int, appearance: String) -> [(image: CGImage, delay: Double)]
     let times = Array(stride(from: 0.0, to: burstS - 1e-9, by: 2 * burstFrameS)).map { ($0, 2 * burstFrameS) }
         + Array(stride(from: burstS, to: burstS + loopS - 1e-9, by: ambientFrameS)).map { ($0, ambientFrameS) }
     return times.map { t, delay in
-        (renderGrid([tiers.map { Cell(tier: $0, motion: .burst(t), mascotTime: t) }], size: size, appearance: appearance,
-                    skin: "mona-pet-v1"), delay)
+        (renderGrid([cells(.newIncident(t), size: size, mascotTime: t)], size: size, appearance: appearance), delay)
     }
 }
 
 var report: [String] = []
 
 /// Draws one marker alone at 256 units over `background` (nil: transparent) and returns its RGBA bytes.
-func markerPixels(tier: String, size: Int, motion: Motion, appearance: String = "light", side: Int = 256,
+func markerPixels(tier: String, size: Int, params: Params, appearance: String = "light", side: Int = 256,
                   background: CGColor? = nil) -> [UInt8] {
     let ctx = makeContext(side, side)
     if let background { ctx.setFillColor(background); ctx.fill(CGRect(x: 0, y: 0, width: side, height: side)) }
     ctx.translateBy(x: 0, y: CGFloat(side)); ctx.scaleBy(x: CGFloat(side) / 256, y: -CGFloat(side) / 256)
-    drawMarker(ctx, tier: tier, appearance: appearance, size: size, motion: motion, unitsPerPt: 256 / CGFloat(size))
+    drawMarker(ctx, tier: tier, appearance: appearance, size: size, params: params, unitsPerPt: 256 / CGFloat(size))
     let data = ctx.data!.assumingMemoryBound(to: UInt8.self)
     return Array(UnsafeBufferPointer(start: data, count: side * side * 4))
 }
+func markerPixels(tier: String, size: Int, motion: Motion, appearance: String = "light", side: Int = 256,
+                  background: CGColor? = nil) -> [UInt8] {
+    markerPixels(tier: tier, size: size, params: params(tier: tier, size: size, motion: motion),
+                 appearance: appearance, side: side, background: background)
+}
 
-/// Every instant the checks sample: the static frame, a new incident's burst and settle at timing.fps
-/// (plus one ambient loop after it), and the no-burst ambient loop at 60 samples a second.
-let checkedMotions: [Motion] = [.staticFrame]
-    + stride(from: 0.0, to: burstS + loopS, by: burstFrameS).map { Motion.burst($0) }
-    + stride(from: 0.0, to: loopS, by: 1.0 / 60).map { Motion.ambientLoop($0) }
+func maxDifference(_ a: [UInt8], _ b: [UInt8]) -> Int { zip(a, b).map { abs(Int($0) - Int($1)) }.max()! }
 
-// Keep-out check: draw each marker alone, unclipped, and look for alpha above the band.
+/// Every instant the checks sample: the static frame; a new incident's burst and settle plus one ambient
+/// loop at timing.fps; a static->ambient entry plus one loop at timing.fps; the no-burst ambient loop at
+/// 60 samples a second.
+let checkedMotions: [Motion] = [.still]
+    + stride(from: 0.0, to: burstS + loopS, by: burstFrameS).map { Motion.newIncident($0) }
+    + stride(from: 0.0, to: settleS + loopS, by: burstFrameS).map { Motion.entry(age: $0) }
+    + stride(from: 0.0, to: loopS, by: 1.0 / 60).map { Motion.ambient(u: $0) }
+/// Instants halfway between Core Animation keyframes, where interpolated paths, glow and puffs are drawn
+/// but no keyframe was checked.
+let midKeyframeMotions: [Motion] =
+    stride(from: burstFrameS / 2, to: burstS, by: burstFrameS).map { Motion.newIncident($0) }
+    + stride(from: burstS + ambientFrameS / 2, to: burstS + loopS, by: ambientFrameS).map { Motion.newIncident($0) }
+    + stride(from: burstFrameS / 2, to: settleS, by: burstFrameS).map { Motion.entry(age: $0) }
+    + stride(from: ambientFrameS / 2, to: loopS, by: ambientFrameS).map { Motion.ambient(u: $0) }
+
+func parallelMap<T>(_ count: Int, _ body: (Int) -> T) -> [T] {
+    var results = [T?](repeating: nil, count: count)
+    let lock = NSLock()
+    DispatchQueue.concurrentPerform(iterations: count) { i in
+        let r = body(i)
+        lock.lock(); results[i] = r; lock.unlock()
+    }
+    return results.map { $0! }
+}
+
+// Keep-out check: draw each marker alone, unclipped, and look for alpha above the band. Covers every
+// sampled model instant and, with Core Animation's linear interpolation, the instants between keyframes,
+// including the rim stroke and the glow.
 func checkKeepOut() {
     let band = Int(num(dict(spec["keepOut"])["topBandMaxY"]))
-    for size in sizes {
-        for tier in tiers {
-            var worstTop = 256
-            for motion in checkedMotions {
-                let data = markerPixels(tier: tier, size: size, motion: motion)
-                rows: for y in 0..<256 {
-                    for x in 0..<256 where data[(y * 256 + x) * 4 + 3] > 0 {
-                        worstTop = min(worstTop, y); break rows
-                    }
-                }
-            }
-            report.append("keep-out @\(size) \(tier): topmost marker row y=\(worstTop) (band y<\(band)) \(worstTop >= band ? "PASS" : "FAIL") over \(checkedMotions.count) frames (static, burst + settle + 1 ambient loop at 30 fps, ambient loop at 60 fps)")
+    let combos = sizes.flatMap { size in tiers.map { (size, $0) } }
+    report += parallelMap(combos.count) { i in
+        let (size, tier) = combos[i]
+        func top(_ data: [UInt8]) -> Int {
+            for y in 0..<256 { for x in 0..<256 where data[(y * 256 + x) * 4 + 3] > 0 { return y } }
+            return 256
         }
+        let sampled = checkedMotions.map { top(markerPixels(tier: tier, size: size, motion: $0)) }.min()!
+        let between = midKeyframeMotions.map {
+            top(markerPixels(tier: tier, size: size, params: keyframedParams(tier: tier, size: size, motion: $0, interpolated: true)))
+        }.min()!
+        let worst = min(sampled, between)
+        return "keep-out @\(size) \(tier): topmost marker row y=\(worst) (band y<\(band)) \(worst >= band ? "PASS" : "FAIL") over \(checkedMotions.count) model frames (static, burst + settle + 1 loop, entry + 1 loop at 30 fps, ambient loop at 60 fps) and \(midKeyframeMotions.count) interpolated mid-keyframe frames (topmost y=\(between))"
     }
 }
 
 // Fade-in check: a new-incident burst starts fully transparent and reaches full opacity at fadeInMs.
-// Coverage is compared with the same instant drawn at full opacity, since the siren pulse also moves.
 func checkFadeIn() {
-    let fadeIn = Double(num(dict(spec["timing"])["fadeInMs"])) / 1000
-    func coverage(_ tier: String, _ motion: Motion) -> Int {
-        markerPixels(tier: tier, size: 128, motion: motion).enumerated().reduce(0) { $0 + ($1.offset % 4 == 3 ? Int($1.element) : 0) }
+    func coverage(_ tier: String, _ p: Params) -> Int {
+        markerPixels(tier: tier, size: 128, params: p).enumerated().reduce(0) { $0 + ($1.offset % 4 == 3 ? Int($1.element) : 0) }
     }
     for tier in tiers {
-        let ratios = [0.0, fadeIn / 2, fadeIn].map { time -> Double in
-            var full = Motion.burst(time)
+        let ratios = [0.0, fadeInS / 2, fadeInS].map { time -> Double in
+            var full = params(tier: tier, size: 128, motion: .newIncident(time))
+            let faded = coverage(tier, full)
             full.envelope = 1
-            return Double(coverage(tier, .burst(time))) / Double(coverage(tier, full))
+            return Double(faded) / Double(coverage(tier, full))
         }
         let pass = ratios[0] == 0 && ratios[1] > 0 && ratios[1] < 1 && ratios[2] == 1
-        report.append("fade-in @128 \(tier): coverage vs full opacity at 0 / \(Int(fadeIn * 500)) / \(Int(fadeIn * 1000)) ms = \(ratios.map { String(format: "%.3f", $0) }.joined(separator: " / ")) \(pass ? "PASS" : "FAIL")")
+        report.append("fade-in @128 \(tier): coverage vs full opacity at 0 / \(Int(fadeInS * 500)) / \(Int(fadeInS * 1000)) ms = \(ratios.map { String(format: "%.3f", $0) }.joined(separator: " / ")) \(pass ? "PASS" : "FAIL")")
     }
 }
 
@@ -526,8 +666,8 @@ func checkSirenSVG() {
 }
 
 // Flame tip bound check: every tongue at every size stays within flames.maxTip, for the burst flicker,
-// the ambient flicker and the settle between them. Uses the analytic maximum of each formula and a
-// 1 ms sample of 60 s of the ambient loop and of a burst with its settle.
+// the ambient flicker, the blends between them and the entry. Uses the analytic maximum of each formula
+// and a 2 ms sample of 60 s of model time.
 func checkFlameTips() {
     let flames = dict(spec["flames"]), maxTip = dict(flames["maxTip"])
     let baseY = num(flames["baseY"])
@@ -538,73 +678,121 @@ func checkFlameTips() {
     for size in sizes {
         for (tier, boundKey) in [("major", "majorMinY"), ("critical", "criticalMinY")] {
             let bound = num(maxTip[boundKey])
-            let list = tongues(tier, size: size)
-            let analytic = list.map { baseY - $0.height * peakFactor }.min()!
+            let analytic = tongues(tier, size: size).map { baseY - $0.height * peakFactor }.min()!
             var sampled = CGFloat.greatestFiniteMagnitude
-            for ms in stride(from: 0, through: 60_000, by: 1) {
+            for ms in stride(from: 0, through: 60_000, by: 2) {
                 let time = Double(ms) / 1000
-                let joined = Motion.burst(time.truncatingRemainder(dividingBy: burstS + loopS))
-                for t in list {
-                    let a = flicker(t, time: time, set: sets[1]).height
-                    let b = flicker(t, time: joined.time, set: sets[0]).height
-                    let c = flicker(t, time: joined.time, set: sets[1]).height
-                    sampled = min(sampled, baseY - max(a, lerp(b, c, joined.ambientWeight)))
+                for motion in [Motion.ambient(u: time), .newIncident(time.truncatingRemainder(dividingBy: burstS + loopS)),
+                               .entry(age: time.truncatingRemainder(dividingBy: settleS + loopS))] {
+                    let outer = params(tier: tier, size: size, motion: motion).flames[0]
+                    sampled = min(sampled, outer.map { baseY - $0.height }.min()!)
                 }
             }
             let pass = analytic >= bound && sampled >= bound
-            report.append(String(format: "flame tips @%d %@: analytic min y=%.2f sampled min y=%.2f (maxTip %@ %.0f; burst, settle and ambient) %@",
+            report.append(String(format: "flame tips @%d %@: analytic min y=%.2f sampled min y=%.2f (maxTip %@ %.0f; burst, blends, entry and ambient) %@",
                                  size, tier, analytic, sampled, boundKey, bound, pass ? "PASS" : "FAIL"))
         }
     }
 }
 
-// Seamless loop: ambient(t) and ambient(t + loopMs) draw the same pixels, with and without a burst before.
+// Timing model checks: the keyframe grid, the closed burst sweep, the static phase and the joins.
+func checkTiming() {
+    let smoke = dict(spec["smoke"])
+    let sets = [dict(ambient["flames"]), dict(dict(spec["flames"])["flicker"])]
+    let periods = [seconds(dict(ambient["beaconSweep"])["periodMs"]), seconds(dict(spec["beaconSweep"])["periodMs"]),
+                   seconds(smoke["lifeMs"]), seconds(smoke["staggerMs"])]
+        + sets.flatMap { f in [Double(num(f["leanPeriodS"]))] + (f["waves"] as! [[String: Any]]).map { Double(num($0["periodS"])) } }
+    func divides(_ p: Double) -> Bool { abs((loopS / p).rounded() - loopS / p) < 1e-9 }
+    let keys = loopS / ambientFrameS
+    let offsets = (smoke["emitters"] as! [[String: Any]]).flatMap { e in
+        (0..<Int(num(smoke["countPerEmitter"]))).map { Double(num(e["phase"])) * seconds(smoke["staggerMs"]) + Double($0) * seconds(smoke["staggerMs"]) }
+    }
+    let onGrid = offsets.allSatisfy { abs(($0 / ambientFrameS).rounded() - $0 / ambientFrameS) < 1e-9 }
+    let gridPass = periods.allSatisfy(divides) && abs(keys.rounded() - keys) < 1e-9 && onGrid
+    report.append("keyframe grid: every period (\(periods.map { String(format: "%.1f", $0) }.joined(separator: ", ")) s) divides loopMs \(Int(loopS * 1000)); \(Int(keys.rounded())) ambient keyframes + phase-0 duplicate = \(Int(keys.rounded()) + 1) values; puff offsets on the \(Int(ambientFrameS * 1000)) ms grid \(gridPass ? "PASS" : "FAIL")")
+
+    let sameSweep = seconds(dict(spec["beaconSweep"])["periodMs"]) == seconds(dict(ambient["beaconSweep"])["periodMs"])
+    var worstEnd = 0
+    for u0 in [0.0, 0.7, 1.9] {
+        for tier in tiers {
+            worstEnd = max(worstEnd, maxDifference(markerPixels(tier: tier, size: 128, motion: .burst(age: burstS, u0: u0)),
+                                                   markerPixels(tier: tier, size: 128, motion: .ambient(u: u0 + burstS))))
+        }
+    }
+    report.append("burst end = ambient at the same u: burst and ambient sweep periods equal (\(sameSweep)); largest channel difference burst(6 s) vs ambient(u0 + 6 s), u0 = 0 / 0.7 / 1.9, all tiers = \(worstEnd) \(sameSweep && worstEnd <= 2 ? "PASS" : "FAIL")")
+
+    let staticAngle = Double(num(staticSpec["beaconAngleDeg"]))
+    let phaseAngle = ambientAngle(staticPhaseS)
+    let angleMatch = abs((phaseAngle - staticAngle) / 360 - ((phaseAngle - staticAngle) / 360).rounded()) < 1e-9
+    var worstEntry = 0
+    for tier in tiers {
+        worstEntry = max(worstEntry, maxDifference(markerPixels(tier: tier, size: 128, motion: .entry(age: 0)),
+                                                   markerPixels(tier: tier, size: 128, motion: .still)))
+    }
+    report.append(String(format: "static -> ambient entry parity: ambient angle at staticPhaseMs %.0f deg = static %.0f deg; largest channel difference entry(0) vs static frame = %d %@",
+                         phaseAngle, staticAngle, worstEntry, angleMatch && worstEntry <= 2 ? "PASS" : "FAIL"))
+}
+
+// Seamless loop: ambient(u) and ambient(u + loopMs) draw the same pixels, with and without a burst or
+// an entry before.
 func checkLoopSeam() {
     for tier in tiers {
         var worst = 0
-        for (a, b) in [(Motion.ambientLoop(0.3), Motion.ambientLoop(0.3 + loopS)),
-                       (Motion.burst(burstS + 0.3), Motion.burst(burstS + 0.3 + loopS))] {
-            let pa = markerPixels(tier: tier, size: 128, motion: a), pb = markerPixels(tier: tier, size: 128, motion: b)
-            worst = max(worst, zip(pa, pb).map { abs(Int($0) - Int($1)) }.max()!)
+        for (a, b) in [(Motion.ambient(u: 0.3), Motion.ambient(u: 0.3 + loopS)),
+                       (Motion.newIncident(burstS + 0.3), Motion.newIncident(burstS + 0.3 + loopS)),
+                       (Motion.entry(age: settleS + 0.3), Motion.entry(age: settleS + 0.3 + loopS))] {
+            worst = max(worst, maxDifference(markerPixels(tier: tier, size: 128, motion: a), markerPixels(tier: tier, size: 128, motion: b)))
         }
-        report.append("ambient loop seam @128 \(tier): largest channel difference between t and t+\(Int(loopS * 1000)) ms = \(worst) \(worst <= 2 ? "PASS" : "FAIL")")
+        report.append("ambient loop seam @128 \(tier): largest channel difference between u and u+\(Int(loopS * 1000)) ms (no burst, after a burst, after an entry) = \(worst) \(worst <= 2 ? "PASS" : "FAIL")")
     }
 }
 
-// Join smoothness: during the settle into ambient, no 30 fps frame-to-frame change is larger than the
-// largest one in the steady burst before it (no snap).
+// Join smoothness: at the burst start blend, the settle into ambient and the static->ambient entry, no
+// 30 fps frame-to-frame change is larger than the largest one in the steady burst (no snap).
 func checkJoin() {
-    let settle = Double(num(dict(spec["timing"])["settleMs"])) / 1000
-    for tier in tiers {
-        func change(_ t: Double) -> Int {
-            let a = markerPixels(tier: tier, size: 128, motion: .burst(t)), b = markerPixels(tier: tier, size: 128, motion: .burst(t + burstFrameS))
-            return zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+    report += parallelMap(tiers.count) { i in
+        let tier = tiers[i]
+        func change(_ a: Motion, _ b: Motion) -> Int {
+            zip(markerPixels(tier: tier, size: 128, motion: a), markerPixels(tier: tier, size: 128, motion: b)).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
         }
-        let steady = stride(from: 1.0, to: burstS - settle, by: burstFrameS).map(change).max()!
-        let join = stride(from: burstS - settle - burstFrameS, to: burstS + burstFrameS, by: burstFrameS).map(change).max()!
-        report.append("burst to ambient join @128 \(tier): largest frame change in settle \(join) vs steady burst \(steady) \(join <= steady ? "PASS" : "FAIL")")
+        func burst(_ t: Double) -> Int { change(.newIncident(t), .newIncident(t + burstFrameS)) }
+        let steady = stride(from: settleS, to: burstS - settleS, by: burstFrameS).map(burst).max()!
+        let start = stride(from: fadeInS, to: settleS, by: burstFrameS).map(burst).max()!
+        let end = stride(from: burstS - settleS - burstFrameS, to: burstS + burstFrameS, by: burstFrameS).map(burst).max()!
+        let entry = stride(from: 0, to: settleS + burstFrameS, by: burstFrameS).map { change(.entry(age: $0), .entry(age: $0 + burstFrameS)) }.max()!
+        let pass = max(start, end, entry) <= steady
+        return "joins @128 \(tier): largest 30 fps frame change at burst start blend \(start), settle into ambient \(end), static->ambient entry \(entry) vs steady burst \(steady) \(pass ? "PASS" : "FAIL")"
     }
 }
 
-// WCAG 2.3.1 general flash. A transition is a relative-luminance change of at least 0.1 from the last
-// extreme with the darker side below 0.8; a flash is a pair of them. WCAG measures flashing areas, not
-// single pixels, so the normative probe is the mean luminance of every flash cell (ambient.accessibility,
-// a square of flashCellPt on a half-cell grid); single pixels are reported for information, since a
-// moving 1 pt rim alone turns a pixel twice per pass. Drawn over the panel background without the mascot
-// (worst case: the mascot only covers marker pixels). Timelines: a new burst at timing.fps that settles
-// into two ambient loops at ambient.fps, and two no-burst ambient loops.
+// WCAG 2.3.1 general and red flash with the design margin. A general transition is a relative-luminance
+// change of at least 0.1 from the last extreme with the darker side below 0.8; a red transition is a change
+// of at least 20 in 320 * max(0, R - G - B) (linear) from the last extreme with either side saturated red
+// (R >= 0.8 * (R + G + B)), as in Stream C's flash-check.swift. A flash is a pair of transitions. The design
+// probe is the mean linear colour of every flash cell (ambient.accessibility, a square of flashCellPt on a
+// half-cell grid), limit maxFlashesPerS for each kind (WCAG allows wcagMaxFlashesPerS); single-pixel general
+// flashes are reported for information. Drawn over the panel background without the mascot (worst case: the mascot only covers
+// marker pixels). Frames are what a keyframed renderer holds (route B; Core Animation's interpolation
+// only splits changes): a new burst at timing.fps that settles into two ambient loops at ambient.fps,
+// a static->ambient entry at timing.fps then two loops, and two no-burst ambient loops.
+// flash-composites.sh runs Stream C's flash-check.swift on full composites with the mascot.
 func checkFlashes() {
     let access = dict(ambient["accessibility"])
     let limit = Int(num(access["maxFlashesPerS"])), cellPt = num(access["flashCellPt"])
     func linear(_ c: Int) -> Double { let v = Double(c) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
     let lut = (0..<256).map(linear)
+    func held(_ motion: Motion) -> Motion { keyframes(motion).0 }
     let timelines: [(name: String, frames: [(Double, Motion)])] = [
-        ("burst+ambient", Array(stride(from: 0.0, to: burstS, by: burstFrameS)).map { ($0, Motion.burst($0)) }
-            + Array(stride(from: burstS, to: burstS + 2 * loopS, by: ambientFrameS)).map { ($0, Motion.burst($0)) }),
-        ("ambient", Array(stride(from: 0.0, to: 2 * loopS, by: ambientFrameS)).map { ($0, Motion.ambientLoop($0)) }),
+        ("burst+ambient", Array(stride(from: 0.0, to: burstS + 2 * loopS - 1e-9, by: burstFrameS)).map { ($0, held(.newIncident($0))) }),
+        ("entry+ambient", Array(stride(from: 0.0, to: settleS + 2 * loopS - 1e-9, by: burstFrameS)).map { ($0, held(.entry(age: $0))) }),
+        ("ambient", Array(stride(from: 0.0, to: 2 * loopS - 1e-9, by: ambientFrameS)).map { ($0, Motion.ambient(u: $0)) }),
     ]
-    /// Most flashes any probe shows in a 1 s window over the timeline.
-    func worstFlashes(_ series: [[Double]], times: [Double]) -> Int {
+    struct Sample { var value: Double; var saturated = false }
+    func general(_ a: Sample, _ b: Sample) -> Bool { abs(a.value - b.value) >= 0.1 && min(a.value, b.value) < 0.8 }
+    func red(_ a: Sample, _ b: Sample) -> Bool { abs(a.value - b.value) >= 20 && (a.saturated || b.saturated) }
+    /// Most flashes any probe shows in a 1 s window over the timeline. `qualifies` decides whether the
+    /// change from the last extreme to a sample is a transition.
+    func worstFlashes(_ series: [[Sample]], times: [Double], qualifies: (Sample, Sample) -> Bool) -> Int {
         var worst = 0
         for probe in series.indices {
             var extreme = series[probe][0], direction = 0
@@ -613,9 +801,9 @@ func checkFlashes() {
                 let e = extreme
                 var turned = 0
                 switch direction {
-                case 1: if l > e { extreme = l } else if e - l >= 0.1 && l < 0.8 { turned = -1 }
-                case -1: if l < e { extreme = l } else if l - e >= 0.1 && e < 0.8 { turned = 1 }
-                default: if abs(l - e) >= 0.1 && min(l, e) < 0.8 { turned = l > e ? 1 : -1 }
+                case 1: if l.value > e.value { extreme = l } else if qualifies(e, l) { turned = -1 }
+                case -1: if l.value < e.value { extreme = l } else if qualifies(e, l) { turned = 1 }
+                default: if qualifies(e, l) { turned = l.value > e.value ? 1 : -1 }
                 }
                 guard turned != 0 else { continue }
                 direction = turned; extreme = l
@@ -625,54 +813,114 @@ func checkFlashes() {
         }
         return worst
     }
-    for size in [64, 128, 256] {
+    let combos = sizes.flatMap { size in appearances.flatMap { appearance in tiers.map { (size, appearance, $0) } } }
+    report += parallelMap(combos.count) { i in
+        let (size, appearance, tier) = combos[i]
         // At most 1 pt per sample. Cell side in samples; one sample is 256/side canvas units.
         let side = max(128, size)
         let samplePt = 256 / CGFloat(side) * CGFloat(size) / 256
         let cell = max(1, Int((cellPt / samplePt).rounded())), step = max(1, cell / 2)
-        for appearance in appearances {
-            for tier in tiers {
-                var parts: [String] = []
-                var pass = true
-                for timeline in timelines {
-                    var pixels = [[Double]](repeating: [], count: side * side)
-                    var cells: [[Double]] = []
-                    let origins = stride(from: 0, through: side - cell, by: step).flatMap { y in stride(from: 0, through: side - cell, by: step).map { (x: $0, y: y) } }
-                    cells = [[Double]](repeating: [], count: origins.count)
-                    for (_, motion) in timeline.frames {
-                        let px = markerPixels(tier: tier, size: size, motion: motion, appearance: appearance, side: side,
-                                              background: backgrounds[appearance]!)
-                        var lum = [Double](repeating: 0, count: side * side)
-                        for i in 0..<(side * side) {
-                            lum[i] = 0.2126 * lut[Int(px[i * 4])] + 0.7152 * lut[Int(px[i * 4 + 1])] + 0.0722 * lut[Int(px[i * 4 + 2])]
-                            pixels[i].append(lum[i])
-                        }
-                        for (n, o) in origins.enumerated() {
-                            var sum = 0.0
-                            for y in o.y..<(o.y + cell) { for x in o.x..<(o.x + cell) { sum += lum[y * side + x] } }
-                            cells[n].append(sum / Double(cell * cell))
-                        }
-                    }
-                    let times = timeline.frames.map(\.0)
-                    let areaWorst = worstFlashes(cells, times: times), pixelWorst = worstFlashes(pixels, times: times)
-                    pass = pass && areaWorst <= limit
-                    parts.append("\(timeline.name) \(areaWorst)/s (single pixel \(pixelWorst)/s)")
+        var parts: [String] = []
+        var pass = true
+        for timeline in timelines {
+            var pixels = [[Sample]](repeating: [], count: side * side)
+            let origins = stride(from: 0, through: side - cell, by: step).flatMap { y in stride(from: 0, through: side - cell, by: step).map { (x: $0, y: y) } }
+            var cells = [[Sample]](repeating: [], count: origins.count), redCells = cells
+            for (_, motion) in timeline.frames {
+                let px = markerPixels(tier: tier, size: size, motion: motion, appearance: appearance, side: side,
+                                      background: backgrounds[appearance]!)
+                var rgb = [(Double, Double, Double)](repeating: (0, 0, 0), count: side * side)
+                for i in 0..<(side * side) {
+                    rgb[i] = (lut[Int(px[i * 4])], lut[Int(px[i * 4 + 1])], lut[Int(px[i * 4 + 2])])
+                    pixels[i].append(Sample(value: 0.2126 * rgb[i].0 + 0.7152 * rgb[i].1 + 0.0722 * rgb[i].2))
                 }
-                report.append("flashes @\(size) \(appearance) \(tier): \(parts.joined(separator: ", ")) per \(Int(cellPt)) pt cell, limit \(limit)/s \(pass ? "PASS" : "FAIL")")
+                for (n, o) in origins.enumerated() {
+                    var r = 0.0, g = 0.0, b = 0.0
+                    for y in o.y..<(o.y + cell) { for x in o.x..<(o.x + cell) { let c = rgb[y * side + x]; r += c.0; g += c.1; b += c.2 } }
+                    let count = Double(cell * cell)
+                    (r, g, b) = (r / count, g / count, b / count)
+                    cells[n].append(Sample(value: 0.2126 * r + 0.7152 * g + 0.0722 * b))
+                    redCells[n].append(Sample(value: 320 * max(0, r - g - b), saturated: r > 0 && r >= 0.8 * (r + g + b)))
+                }
+            }
+            let times = timeline.frames.map(\.0)
+            let areaWorst = worstFlashes(cells, times: times, qualifies: general)
+            let redWorst = worstFlashes(redCells, times: times, qualifies: red)
+            let pixelWorst = worstFlashes(pixels, times: times, qualifies: general)
+            pass = pass && areaWorst <= limit && redWorst <= limit
+            parts.append("\(timeline.name) \(areaWorst)/s red \(redWorst)/s (single pixel \(pixelWorst)/s)")
+        }
+        return "flashes @\(size) \(appearance) \(tier): \(parts.joined(separator: ", ")) per \(Int(cellPt)) pt cell, design limit \(limit)/s \(pass ? "PASS" : "FAIL")"
+    }
+}
+
+// Full-cadence composites for Stream C's flash-check.swift: one panel at its native size (1x at 256 pt,
+// 2x below) with the panel background and the helmet loop, as the panel shows them. Each case is a
+// directory of frames; index.tsv lists directory, fps, width and height in points, and loop (1/0).
+// Burst and entry frames are 30 fps; ambient frames are held at ambient.fps on that 30 fps cadence.
+func writeFrames(dir: URL, skin: String, size: Int) {
+    try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let panel = panels[size]!
+    let pxScale: CGFloat = size >= 256 ? 1 : scale
+    let fps = 1 / burstFrameS
+    let preRoll = 15
+    var cases: [(name: String, fps: Double, loop: Bool, frames: [(Params?, CGImage)], tier: String, appearance: String)] = []
+    let helmetCount = helmetFrames(skin: skin).frames.count
+    for appearance in appearances {
+        for tier in tiers {
+            func held(_ m: Motion) -> Params { keyframedParams(tier: tier, size: size, motion: m, interpolated: false) }
+            for offset in [0.0, 0.9, 2.1] {
+                var frames: [(Params?, CGImage)] = (0..<preRoll).map { k in (nil, helmetFrame(skin: skin, time: offset + Double(k) / fps)) }
+                for k in 0..<Int((burstS + 2 * loopS) * fps + 0.5) {
+                    let t = Double(k) / fps
+                    frames.append((held(.newIncident(t)), helmetFrame(skin: skin, time: offset + Double(preRoll) / fps + t)))
+                }
+                cases.append(("join-h\(Int(offset * 1000))", fps, false, frames, tier, appearance))
+            }
+            var entry: [(Params?, CGImage)] = (0..<preRoll).map { k in (params(tier: tier, size: size, motion: .still), helmetFrame(skin: skin, time: Double(k) / fps)) }
+            for k in 0..<Int((settleS + 2 * loopS) * fps + 0.5) {
+                let t = Double(k) / fps
+                entry.append((held(.entry(age: t)), helmetFrame(skin: skin, time: Double(preRoll) / fps + t)))
+            }
+            cases.append(("entry-h0", fps, false, entry, tier, appearance))
+            for index in 0..<helmetCount {
+                let frames: [(Params?, CGImage)] = (0..<Int(loopS / ambientFrameS + 0.5)).map { k in
+                    (params(tier: tier, size: size, motion: .ambient(u: Double(k) * ambientFrameS)), helmetImage(skin: skin, index: index))
+                }
+                cases.append(("loop-f\(index)", 1 / ambientFrameS, true, frames, tier, appearance))
             }
         }
     }
+    var index: [String] = []
+    for c in cases {
+        let name = "\(skin)-\(size)-\(c.appearance)-\(c.tier)-\(c.name)"
+        let caseDir = dir.appendingPathComponent(name)
+        try! FileManager.default.createDirectory(at: caseDir, withIntermediateDirectories: true)
+        DispatchQueue.concurrentPerform(iterations: c.frames.count) { k in
+            let (p, mascot) = c.frames[k]
+            let image = renderGrid([[Cell(tier: c.tier, params: p, mascot: mascot)]], size: size, appearance: c.appearance,
+                                   scale: pxScale, margin: 0)
+            writePNG(image, caseDir.appendingPathComponent(String(format: "f%04d.png", k)))
+        }
+        index.append("\(name)\t\(c.fps)\t\(Int(panel.width))\t\(Int(panel.lane) + size)\t\(c.loop ? 1 : 0)")
+    }
+    try! (index.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("index.tsv"), atomically: true, encoding: .utf8)
+}
+
+if args.count == 7 && args[3] == "frames" {
+    writeFrames(dir: URL(fileURLWithPath: args[4]), skin: args[5], size: Int(args[6])!)
+    exit(0)
 }
 
 // A third argument "checks" skips the previews and runs only the checks.
 let checksOnly = args.count == 4 && args[3] == "checks"
 for size in sizes where !checksOnly {
     for appearance in appearances {
-        writePNG(sheet(size: size, appearance: appearance), "incident-\(size)-\(appearance).png")
+        writePreviewPNG(sheet(size: size, appearance: appearance), "incident-\(size)-\(appearance).png")
         writeGIF(ambientGIF(size: size, appearance: appearance, skin: "mona-pet-v1"), "ambient-\(size)-\(appearance).gif")
     }
 }
-if !checksOnly { writePNG(sheet(size: 128, appearance: "light", annotate: true), "incident-128-light-keepout.png") }
+if !checksOnly { writePreviewPNG(sheet(size: 128, appearance: "light", annotate: true), "incident-128-light-keepout.png") }
 if !checksOnly { writeGIF(joinGIF(size: 128, appearance: "light"), "join-128-light.gif") }
 for appearance in appearances where !checksOnly {
     writeGIF(ambientGIF(size: 128, appearance: appearance, skin: "little-chris-v1"), "ambient-128-\(appearance)-little-chris.gif")
@@ -681,6 +929,7 @@ checkKeepOut()
 checkFadeIn()
 checkSirenSVG()
 checkFlameTips()
+checkTiming()
 checkLoopSeam()
 checkJoin()
 checkFlashes()
@@ -689,6 +938,7 @@ let text = ([
     "Not native MascotView renders; labels (DEMO/count) are not drawn.",
     "incident-<size>-<appearance>.png: rows minor, major, critical; columns static, burst 0.05 s (mid fade-in), burst 1.2 s, ambient 0.6 s, ambient 1.8 s.",
     "ambient-<size>-<appearance>.gif: one 2.4 s ambient loop at 10 fps, tiers left to right (256 pt at 1x). join-128-light.gif: a new incident's 6 s burst (shown at 15 fps), then one ambient loop.",
+    "Flash-check of full-cadence composites: flash-check-report.txt (flash-composites.sh).",
 ] + written + report).joined(separator: "\n") + "\n"
 try text.write(to: outDir.appendingPathComponent("preview-report.txt"), atomically: true, encoding: .utf8)
 print(text)
