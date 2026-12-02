@@ -191,7 +191,7 @@ The values are in [`incident-marker.json`](incident-marker.json) under `ambient`
 | Siren glow | all | alpha 0.42–0.72 and radius 30–38 units. It pulses once per sweep turn and peaks as the sweep points straight up | the same |
 | Siren lamp | all | a soft white highlight inside the dome (centre 28, 212; radius 13), alpha 0–0.3 with the same pulse | the same |
 | Flames | major, critical | height 0.80–1.00 of each tongue (0.8 s and 1.2 s waves); lean ±7 units over 2.4 s (±10 at 64 pt). The mid and core flames lag the outer one by 0.12 and 0.24 of a cycle, so the inside of the fire moves too | height 0.86–1.00, lean ±6, no lag |
-| Smoke | critical | a steady puff stream: 3 puffs per emitter, each living 2.4 s, 800 ms apart. Each puff's alpha rises from 0 over its first 15% of life, so puffs never pop in | the same |
+| Smoke | critical | a steady puff stream: 3 puffs per emitter, each living 2.4 s, 800 ms apart. Each puff's alpha rises from 0 over its first half of life (1.2 s), so puffs never pop in and fade in gently past the flames | the same |
 
 **Why these values:**
 
@@ -262,6 +262,7 @@ Two independent measures:
    - the mascot is left out, which is the worst case;
    - frames are what a keyframed renderer holds: the burst and the entry at 30 fps, then two ambient loops at 10 fps, plus two loops of ambient on its own;
    - single-pixel general flashes are reported for information, since a moving 1 pt rim turns a pixel twice each time it passes.
+   - **every placement** (`checkFlashPlacements`, since the #179 flash retune): the same 8 pt cell at every 1 px offset, so the result doesn't depend on where the grid sits. It draws at the native export's density (64 and 128 pt at 2×, 256 pt at 1×). It covers ambient as Core Animation shows it (linear between the 10 fps keyframes) and as held keyframes, the burst and the entry, all sampled at 30 fps. A margin case runs 256 pt light critical at 2×, at 60 fps, with a burst at an off-grid u0 (3.43 s) and both transition thresholds 10% lower.
 2. **Stream C's `flash-check.swift`** (`research/179-flash-check` @082a488) on full-cadence PNG composites from `flash-composites.sh`. It works per pixel and reports general and red flashes in every sliding 1 s window, plus the share of the 341 × 256 reference field that flashes. The composites include the mascot and the panel background. Each case is one panel at native size: both skins, light and dark, 64/128/256, all tiers. The cases are:
    - the real new-incident join (0.5 s of mascot alone, the 6 s burst, then two ambient loops) at three helmet offsets;
    - the static→ambient entry;
@@ -271,15 +272,33 @@ Two independent measures:
 
 | Size | Light minor | Light major | Light critical | Dark minor | Dark major | Dark critical |
 |---|---|---|---|---|---|---|
-| 64 | 1 / 0 | 1 / 1 | 2 / 2 | 0 / 0 | 1 / 1 | 1 / 2 |
-| 128 | 1 / 0 | 2 / 2 | 2 / 2 | 0 / 0 | 1 / 2 | 2 / 2 |
+| 64 | 1 / 0 | 1 / 1 | 1 / 2 | 0 / 0 | 1 / 1 | 1 / 2 |
+| 128 | 1 / 0 | 2 / 2 | 2 / 2 | 0 / 0 | 1 / 2 | 1 / 2 |
 | 256 | 1 / 1 | 2 / 2 | 2 / 2 | 0 / 1 | 1 / 2 | 2 / 2 |
 
 Single pixels reach 4/s at most (information only).
 
-**flash-check composites:** 288 of 288 cases PASS (both skins × light/dark × 64/128/256 × 3 tiers × 8 cases). The worst single pixel shows 6 general and 5 red flashes in a 1 s window. Those pixels sit on moving flame and rim edges. At most 0.03% of the reference field has more than 3 flashes in any window (the pass line is 25%), and at most 10.66% flashes at all, which is 256 pt light critical during the burst. The full table is in [`previews/flash-check-report.txt`](previews/flash-check-report.txt).
+**Every placement** (`checkFlashPlacements`): all 18 cases (3 sizes × 2 appearances × 3 tiers) and the margin case PASS, at most 2 general / 2 red per 8 pt cell. See [`preview-report.txt`](previews/preview-report.txt).
 
-The cells sit at 2/s, the design limit, with no further margin. If the native composite measures 3 anywhere, first slow the smoke stagger to 1.2 s (2 puffs per emitter), then cut the flame `heightAmp`. Don't relax the measure.
+**flash-check composites:** 288 of 288 cases PASS (both skins × light/dark × 64/128/256 × 3 tiers × 8 cases). After the #179 flash retune, the worst single pixel shows 5 general and 5 red flashes in a 1 s window (was 6 and 5). Those pixels sit on moving flame and rim edges. At most 0.03% of the reference field has more than 3 flashes in any window (the pass line is 25%). At most 9.86% flashes at all (was 10.66%). The full table is in [`previews/flash-check-report.txt`](previews/flash-check-report.txt).
+
+**#179 flash retune (smoke fade-in).** The design grid above passed at 2/s, but the native frame export (#181) showed that the result depended on where the grid sits. Light critical reached **3 general flashes/s** at some cell placements: 256 pt on the design grid, and 128 pt and 256 pt when every placement is checked. The design tool's own frames show the same. Red flashes stayed at 2 or fewer.
+
+- **Cause: smoke.** With smoke off, every placement measures 2/s or fewer. Changing the flame height and lean doesn't fix it, and neither does the beacon. Each puff leaves its emitter fast (the eased rise) and reached full opacity in 0.36 s (15% of its life). In light mode it is a dark grey over a light panel. In the notches between the flank tongues (around units 4,130; 218,134; 236,130), that fast darkening adds a third pair of transitions to the flames' own two.
+- **Change: one value.** `ambient.smoke.alphaInFraction` goes from **0.15 to 0.50**, so each puff fades in over its first 1.2 s. That is on the 0.1 s keyframe grid, so the keyframes now include the peak exactly.
+  - Puff positions, radii, stagger, life, count and phase are unchanged. So is every flame, beacon, siren, timing and join value.
+  - The static frame and the palette are unchanged.
+  - The keep-out and the clearance still hold: alpha only goes down.
+  - What you see: the smoke still rises from both flanks on the same rhythm. It is fainter near the flames, and each puff peaks at 0.50 of the token alpha (was 0.85), halfway up its rise. Peak puff opacity is 0.35 in light (was 0.60) and 0.28 in dark (was 0.47).
+- **Why this value.** The smallest values that pass are 0.40 at the tool's density and 0.50 with margin. The margin case is 2× at 256 pt, sampled at 60 fps, with the transition thresholds 10% lower. The alternatives either failed or needed two changes:
+  - light smoke alpha 0.50 alone still failed at 256 pt;
+  - softer puff edges failed;
+  - 0.40 plus light smoke alpha 0.55 passes the margin case, but changes the palette and the static frame too.
+- **Evidence:** [`previews/flash-retune-matrix.txt`](previews/flash-retune-matrix.txt). It covers every tier, appearance and size at 1× and 2× (64 pt at 2× only), at 30 fps and in the margin configuration. The baseline is over the limit only for light critical at 128 and 256 pt. The candidate is within 2/s in all 240 timeline results.
+- **Not chosen:** the earlier fallback, a 1.2 s stagger with 2 puffs per emitter. It changes the smoke's rhythm and puff count, so it is not a minimal change.
+- **Join check.** `checkJoin` now also allows a join to move as much as steady ambient. With gentler smoke, the steady burst moves less. The entry's last frame (ambient at static weight 0.05) changed less than before (238,207 vs 257,603), but came out 1% above the new steady-burst value (235,263). Steady ambient is 263,423.
+
+Don't relax the measure. If a native placement still measures 3, report the cell and timeline. The next lever is a lower light smoke alpha, which needs a palette change.
 
 ## Renderer timing
 
@@ -402,7 +421,7 @@ This binds dev-179 (unit, logic and regression tests, plus native mask and snaps
 | Native mask | both skins; 64/128/256; 1x and 2x; a full ambient loop at 60 samples/s, the burst and entry at 30 fps, every keyframe midpoint, and the extrema (max tip, max glow radius, highest puff) | zero marker pixels above y 64, zero overlap with the DEMO and `99+` slots, at least 2 pt label margin |
 | Spec drift | json ↔ Swift constants; mutation of the json and of the keep-out test | drift test and keep-out test fail on mutation |
 | Joins | burst end vs ambient at the same `u`; entry start vs static; seam `u` vs `u + 2.4 s` | equal (pixel or value) |
-| Flash | the built app's composites captured across the join, the entry and the seam, light and dark, largest size, through `flash-check.swift` | ≤ 2 general and ≤ 2 red flashes/s per 8 pt cell; flash-check PASS |
+| Flash | the built app's frames (dev's `incident-marker-frames` export) across the join, the entry, the seam and the escalation, both skins, light and dark, 64/128/256, through `flash-check.swift` and `incident-marker-flash-cells.swift` on the design grid and with `--step-px 1` | ≤ 2 general and ≤ 2 red flashes/s per 8 pt cell at every placement; flash-check PASS |
 | CPU | the [Budget and measurement](#budget-and-measurement) table | within budget, with WindowServer and delivered fps reported |
 
 Unit tests cover the predicate, the transitions and the model. QA covers the built-app rows (eligibility, suppression, mask, flash and CPU) functionally and reports offscreen and live evidence separately.
@@ -429,7 +448,7 @@ The panels are clipped like the native marker, to the panel's full width. At 64 
 
 GIF frame timing is only approximate in some viewers, so live review with Reduce Motion off still judges motion quality.
 
-Regenerate (build with optimization; the previews and checks take about 2 minutes, and the composites about 30):
+Regenerate (build with optimization; the previews and checks take about 2–3 minutes, and the composites about 30):
 
 ```sh
 swiftc -O -o /tmp/render-incident-preview docs/design/incidents/render-incident-preview.swift

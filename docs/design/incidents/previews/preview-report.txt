@@ -4,21 +4,21 @@ incident-<size>-<appearance>.png: rows minor, major, critical; columns static, b
 ambient-<size>-<appearance>.gif: one 2.4 s ambient loop at 10 fps, tiers left to right (256 pt at 1x). join-128-light.gif: a new incident's 6 s burst (shown at 15 fps), then one ambient loop.
 Flash-check of full-cadence composites: flash-check-report.txt (flash-composites.sh).
 incident-64-light.png 1120x588
-ambient-64-light.gif 672x196, 24 frames, 141 KiB
+ambient-64-light.gif 672x196, 24 frames, 138 KiB
 incident-64-dark.png 1120x588
-ambient-64-dark.gif 672x196, 24 frames, 139 KiB
+ambient-64-dark.gif 672x196, 24 frames, 138 KiB
 incident-128-light.png 1440x996
-ambient-128-light.gif 864x332, 24 frames, 418 KiB
+ambient-128-light.gif 864x332, 24 frames, 416 KiB
 incident-128-dark.png 1440x996
-ambient-128-dark.gif 864x332, 24 frames, 418 KiB
+ambient-128-dark.gif 864x332, 24 frames, 415 KiB
 incident-256-light.png 2720x1734
-ambient-256-light.gif 816x289, 24 frames, 405 KiB
+ambient-256-light.gif 816x289, 24 frames, 403 KiB
 incident-256-dark.png 2720x1734
-ambient-256-dark.gif 816x289, 24 frames, 403 KiB
+ambient-256-dark.gif 816x289, 24 frames, 400 KiB
 incident-128-light-keepout.png 1440x996
-join-128-light.gif 864x332, 114 frames, 1713 KiB
-ambient-128-light-little-chris.gif 864x332, 24 frames, 424 KiB
-ambient-128-dark-little-chris.gif 864x332, 24 frames, 437 KiB
+join-128-light.gif 864x332, 114 frames, 1687 KiB
+ambient-128-light-little-chris.gif 864x332, 24 frames, 423 KiB
+ambient-128-dark-little-chris.gif 864x332, 24 frames, 433 KiB
 keep-out @64 minor: topmost marker row y=94 (band y<64) PASS over 487 model frames (static, burst + settle + 1 loop, entry + 1 loop at 30 fps, ambient loop at 60 fps) and 246 interpolated mid-keyframe frames (topmost y=94)
 keep-out @64 major: topmost marker row y=94 (band y<64) PASS over 487 model frames (static, burst + settle + 1 loop, entry + 1 loop at 30 fps, ambient loop at 60 fps) and 246 interpolated mid-keyframe frames (topmost y=94)
 keep-out @64 critical: topmost marker row y=70 (band y<64) PASS over 487 model frames (static, burst + settle + 1 loop, entry + 1 loop at 30 fps, ambient loop at 60 fps) and 246 interpolated mid-keyframe frames (topmost y=70)
@@ -44,24 +44,47 @@ static -> ambient entry parity: ambient angle at staticPhaseMs 255 deg = static 
 ambient loop seam @128 minor: largest channel difference between u and u+2400 ms (no burst, after a burst, after an entry) = 0 PASS
 ambient loop seam @128 major: largest channel difference between u and u+2400 ms (no burst, after a burst, after an entry) = 0 PASS
 ambient loop seam @128 critical: largest channel difference between u and u+2400 ms (no burst, after a burst, after an entry) = 0 PASS
-joins @128 minor: largest 30 fps frame change at burst start blend 118696, settle into ambient 118164, static->ambient entry 109681 vs steady burst 119962 PASS
-joins @128 major: largest 30 fps frame change at burst start blend 187853, settle into ambient 142173, static->ambient entry 171338 vs steady burst 191586 PASS
-joins @128 critical: largest 30 fps frame change at burst start blend 257131, settle into ambient 238749, static->ambient entry 257603 vs steady burst 260783 PASS
+joins @128 minor: largest 30 fps frame change at burst start blend 118696, settle into ambient 118164, static->ambient entry 109681 vs steady burst 119962 and steady ambient 109681 PASS
+joins @128 major: largest 30 fps frame change at burst start blend 185621, settle into ambient 141527, static->ambient entry 171338 vs steady burst 191586 and steady ambient 201953 PASS
+joins @128 critical: largest 30 fps frame change at burst start blend 220219, settle into ambient 205652, static->ambient entry 238207 vs steady burst 235263 and steady ambient 263423 PASS
+tier-rise seam @256 major u0 3.37: largest channel difference vs keyframed ambient at burst start 0, end 0 PASS
+tier-rise seam @256 critical u0 3.37: largest channel difference vs keyframed ambient at burst start 0, end 0 PASS
+tier-rise seam @256 major u0 13.3333: largest channel difference vs keyframed ambient at burst start 0, end 0 PASS
+tier-rise seam @256 critical u0 13.3333: largest channel difference vs keyframed ambient at burst start 0, end 0 PASS
 flashes @64 light minor: burst+ambient 1/s red 0/s (single pixel 2/s), entry+ambient 1/s red 0/s (single pixel 1/s), ambient 1/s red 0/s (single pixel 1/s) per 8 pt cell, design limit 2/s PASS
 flashes @64 light major: burst+ambient 1/s red 1/s (single pixel 3/s), entry+ambient 1/s red 1/s (single pixel 3/s), ambient 1/s red 1/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
-flashes @64 light critical: burst+ambient 2/s red 1/s (single pixel 3/s), entry+ambient 2/s red 2/s (single pixel 3/s), ambient 2/s red 1/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
+flashes @64 light critical: burst+ambient 1/s red 1/s (single pixel 3/s), entry+ambient 1/s red 2/s (single pixel 3/s), ambient 1/s red 1/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
 flashes @64 dark minor: burst+ambient 0/s red 0/s (single pixel 0/s), entry+ambient 0/s red 0/s (single pixel 0/s), ambient 0/s red 0/s (single pixel 0/s) per 8 pt cell, design limit 2/s PASS
 flashes @64 dark major: burst+ambient 1/s red 1/s (single pixel 2/s), entry+ambient 0/s red 1/s (single pixel 2/s), ambient 0/s red 1/s (single pixel 2/s) per 8 pt cell, design limit 2/s PASS
-flashes @64 dark critical: burst+ambient 1/s red 2/s (single pixel 3/s), entry+ambient 1/s red 1/s (single pixel 3/s), ambient 0/s red 1/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
+flashes @64 dark critical: burst+ambient 1/s red 2/s (single pixel 3/s), entry+ambient 1/s red 2/s (single pixel 3/s), ambient 0/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
 flashes @128 light minor: burst+ambient 1/s red 0/s (single pixel 2/s), entry+ambient 1/s red 0/s (single pixel 1/s), ambient 1/s red 0/s (single pixel 1/s) per 8 pt cell, design limit 2/s PASS
 flashes @128 light major: burst+ambient 2/s red 2/s (single pixel 3/s), entry+ambient 2/s red 2/s (single pixel 2/s), ambient 2/s red 2/s (single pixel 2/s) per 8 pt cell, design limit 2/s PASS
 flashes @128 light critical: burst+ambient 2/s red 2/s (single pixel 3/s), entry+ambient 2/s red 2/s (single pixel 3/s), ambient 2/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
 flashes @128 dark minor: burst+ambient 0/s red 0/s (single pixel 0/s), entry+ambient 0/s red 0/s (single pixel 0/s), ambient 0/s red 0/s (single pixel 0/s) per 8 pt cell, design limit 2/s PASS
 flashes @128 dark major: burst+ambient 1/s red 2/s (single pixel 2/s), entry+ambient 1/s red 2/s (single pixel 2/s), ambient 1/s red 1/s (single pixel 2/s) per 8 pt cell, design limit 2/s PASS
-flashes @128 dark critical: burst+ambient 2/s red 2/s (single pixel 3/s), entry+ambient 2/s red 2/s (single pixel 3/s), ambient 2/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
+flashes @128 dark critical: burst+ambient 1/s red 2/s (single pixel 3/s), entry+ambient 1/s red 2/s (single pixel 2/s), ambient 1/s red 2/s (single pixel 2/s) per 8 pt cell, design limit 2/s PASS
 flashes @256 light minor: burst+ambient 1/s red 1/s (single pixel 2/s), entry+ambient 1/s red 1/s (single pixel 1/s), ambient 1/s red 1/s (single pixel 1/s) per 8 pt cell, design limit 2/s PASS
 flashes @256 light major: burst+ambient 2/s red 2/s (single pixel 4/s), entry+ambient 2/s red 2/s (single pixel 3/s), ambient 2/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
 flashes @256 light critical: burst+ambient 2/s red 2/s (single pixel 3/s), entry+ambient 2/s red 2/s (single pixel 3/s), ambient 2/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
 flashes @256 dark minor: burst+ambient 0/s red 1/s (single pixel 1/s), entry+ambient 0/s red 1/s (single pixel 0/s), ambient 0/s red 1/s (single pixel 0/s) per 8 pt cell, design limit 2/s PASS
 flashes @256 dark major: burst+ambient 1/s red 2/s (single pixel 3/s), entry+ambient 1/s red 2/s (single pixel 2/s), ambient 1/s red 2/s (single pixel 2/s) per 8 pt cell, design limit 2/s PASS
-flashes @256 dark critical: burst+ambient 2/s red 2/s (single pixel 4/s), entry+ambient 2/s red 2/s (single pixel 4/s), ambient 2/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
+flashes @256 dark critical: burst+ambient 2/s red 2/s (single pixel 4/s), entry+ambient 1/s red 2/s (single pixel 3/s), ambient 2/s red 2/s (single pixel 3/s) per 8 pt cell, design limit 2/s PASS
+flashes every placement @64 light minor 2x: ambient 1/s red 0/s, ambient held 1/s red 0/s, burst+ambient 1/s red 0/s, entry+ambient 1/s red 0/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @64 light major 2x: ambient 1/s red 2/s, ambient held 1/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 1/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @64 light critical 2x: ambient 1/s red 2/s, ambient held 1/s red 2/s, burst+ambient 1/s red 2/s, entry+ambient 1/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @64 dark minor 2x: ambient 0/s red 0/s, ambient held 0/s red 0/s, burst+ambient 0/s red 0/s, entry+ambient 0/s red 0/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @64 dark major 2x: ambient 1/s red 2/s, ambient held 1/s red 1/s, burst+ambient 1/s red 2/s, entry+ambient 0/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @64 dark critical 2x: ambient 1/s red 2/s, ambient held 1/s red 2/s, burst+ambient 1/s red 2/s, entry+ambient 1/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @128 light minor 2x: ambient 1/s red 0/s, ambient held 1/s red 0/s, burst+ambient 1/s red 1/s, entry+ambient 1/s red 0/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @128 light major 2x: ambient 2/s red 2/s, ambient held 2/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @128 light critical 2x: ambient 2/s red 2/s, ambient held 2/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @128 dark minor 2x: ambient 0/s red 1/s, ambient held 0/s red 1/s, burst+ambient 0/s red 1/s, entry+ambient 0/s red 1/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @128 dark major 2x: ambient 1/s red 2/s, ambient held 1/s red 2/s, burst+ambient 1/s red 2/s, entry+ambient 1/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @128 dark critical 2x: ambient 1/s red 2/s, ambient held 1/s red 2/s, burst+ambient 1/s red 2/s, entry+ambient 1/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 light minor 1x: ambient 1/s red 1/s, ambient held 1/s red 1/s, burst+ambient 1/s red 1/s, entry+ambient 1/s red 1/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 light major 1x: ambient 2/s red 2/s, ambient held 2/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 light critical 1x: ambient 2/s red 2/s, ambient held 2/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 dark minor 1x: ambient 0/s red 1/s, ambient held 0/s red 1/s, burst+ambient 0/s red 1/s, entry+ambient 0/s red 1/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 dark major 1x: ambient 1/s red 2/s, ambient held 1/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 dark critical 1x: ambient 2/s red 2/s, ambient held 2/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS
+flashes every placement @256 light critical 2x: margin: thresholds x0.9, 60 fps, burst u0 3.43 s; ambient 2/s red 2/s, ambient held 2/s red 2/s, burst+ambient 2/s red 2/s, entry+ambient 2/s red 2/s per 8 pt cell, design limit 2/s PASS

@@ -554,8 +554,8 @@
       "note": "same formula as flames.flicker with the tongue phase replaced by phase + nestedPhaseLag[token] for that nested layer, so the inner flames move inside the outer one. Peak factor heightBase + heightAmp*(waveOffset + sum|amp|) = 1.0, the same as the burst, so flames.maxTip holds. Shape motion only: colours and alpha stay constant"
     },
     "smoke": {
-      "alphaInFraction": 0.15,
-      "note": "the burst's puff stream (lifeMs, staggerMs, countPerEmitter, radius, curve, emitters) runs on into ambient; in the burst and in ambient each puff's alpha rises linearly from 0 over the first alphaInFraction of its life, then follows smoke.alphaScale, so puffs never pop in"
+      "alphaInFraction": 0.5,
+      "note": "the burst's puff stream (lifeMs, staggerMs, countPerEmitter, radius, curve, emitters) runs on into ambient; in the burst and in ambient each puff's alpha rises linearly from 0 over the first alphaInFraction of its life, then follows smoke.alphaScale, so puffs never pop in. #179 flash retune: 0.15 -> 0.5 (the ramp ends at 1.2 s, on the keyframe grid). At 0.15 a puff darkened fast as it left the emitter in the notches between the flank tongues, and light critical measured 3 flashes/s per 8 pt cell at some placements (256 pt; 128 pt at 2x). Puff positions, radii, stagger, life and phase are unchanged; only opacity changes, so keep-out and clearance hold"
     },
     "sizeOverrides": {
       "64": {
@@ -573,7 +573,7 @@
     },
     "accessibility": {
       "maxFlashesPerS": 2,
-      "rule": "WCAG 2.3.1 general and red flash, design limit maxFlashesPerS (WCAG wcagMaxFlashesPerS). General: opposing relative-luminance changes of at least 0.1 with the darker state below 0.80. Red: opposing changes of at least 20 in 320*max(0, R-G-B) (linear) with one side saturated red (R >= 0.8*(R+G+B)). Measured on the mean linear colour of every flashCellPt x flashCellPt square (half-cell grid) of the marker over the panel background, over the burst and entry at timing.fps and ambient at ambient.fps; and per pixel on full composites by Stream C's flash-check.swift (flash-composites.sh)",
+      "rule": "WCAG 2.3.1 general and red flash, design limit maxFlashesPerS (WCAG wcagMaxFlashesPerS). General: opposing relative-luminance changes of at least 0.1 with the darker state below 0.80. Red: opposing changes of at least 20 in 320*max(0, R-G-B) (linear) with one side saturated red (R >= 0.8*(R+G+B)). Measured on the mean linear colour of every flashCellPt x flashCellPt square (half-cell grid) of the marker over the panel background, over the burst and entry at timing.fps and ambient at ambient.fps; at every 1 px placement of the cell (render-incident-preview.swift checkFlashPlacements), so the result does not depend on where the grid sits; and per pixel on full composites by Stream C's flash-check.swift (flash-composites.sh)",
       "flashCellPt": 8,
       "wcagMaxFlashesPerS": 3
     },
