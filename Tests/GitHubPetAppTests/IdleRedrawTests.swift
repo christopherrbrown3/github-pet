@@ -188,7 +188,7 @@ import Testing
         #expect(app.markerBurst == nil, "setting the clock back never replays a finished burst")
         #expect(abs((app.markerDriver.u(at: app.markerClock()) ?? 0) - 8) < 1e-6, "u counts monotonic seconds")
         // A fixed app-clock date maps onto the marker clock: now is u = 8, a second ago u = 7.
-        if case .ambient(let u)? = app.markerMotion(at: app.clock().addingTimeInterval(-1)) { #expect(abs(u - 7) < 1e-6) }
+        if case .ambient(let u, _)? = app.markerMotion(at: app.clock().addingTimeInterval(-1)) { #expect(abs(u - 7) < 1e-6) }
         else { Issue.record("expected ambient") }
         #expect(app.markerClock().timeIntervalSince(start) == 8)
 

@@ -553,6 +553,7 @@ final class AppModel: ObservableObject {
         let markerNow = markerClock()
         driver.recompute(shown: (marker ?? incidentMarker) != nil, visible: markerVisible && settings.mascotVisible,
                          suppressed: markerSuppressed(at: date), now: markerNow)
+        driver.setTier((marker ?? incidentMarker)?.tier, now: markerNow)
         if let fromTier { driver.incidentEvent(fromTier: fromTier, now: markerNow) }
         if driver != markerDriver { markerDriver = driver }
     }

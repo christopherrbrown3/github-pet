@@ -6,17 +6,17 @@ import Foundation
 /// The live Core Animation tree is keyframed from it, and fixed-date snapshots draw it directly.
 extension IncidentMarker {
     /// The marker's state at an instant. `u` is model time in seconds since the marker epoch (ambient.clock).
-    public enum Motion: Equatable, Sendable {
+    public indirect enum Motion: Equatable, Sendable {
         /// The static frame (Reduce Motion, quiet hours, snooze).
         case still
-        /// Ambient at model time u.
-        case ambient(u: Double)
+        /// Ambient at model time u; `flames` is a flame blend after a tier change, while it runs.
+        case ambient(u: Double, flames: FlameBlend? = nil)
         /// A burst `age` s after it started at model time u0, fading in `fading`; past burstMs it is ambient.
         /// Before it starts (age < 0) it is ambient with the fading layers at opacity 0. A fading layer in
         /// `fadeOffsets` starts its fade that many seconds after the burst (before it, if negative): a
-        /// burst that replaced a running one keeps each layer's fade where it was. `flameRise` is a tier rise
-        /// that replaced a pending or running burst: the flames keep the lower tier's geometry at the event.
-        case burst(age: Double, u0: Double, fading: Set<Layer>, fadeOffsets: [Layer: Double] = [:], flameRise: FlameRise? = nil)
+        /// burst that replaced a running one keeps each layer's fade where it was. `flames` is a flame blend
+        /// after a tier change: the flames keep the geometry shown at the change.
+        case burst(age: Double, u0: Double, fading: Set<Layer>, fadeOffsets: [Layer: Double] = [:], flames: FlameBlend? = nil)
         /// The static frame easing into ambient, `age` s after suppression ended; the epoch is re-seated so
         /// u = staticPhaseMs + age. Past settleMs it is ambient.
         case entry(age: Double)
@@ -28,7 +28,7 @@ extension IncidentMarker {
             let burst = spec.timing.burstMs / 1000, settle = spec.timing.settleMs / 1000, fadeIn = spec.timing.fadeInMs / 1000
             switch self {
             case .still: return (spec.ambient.staticPhaseMs / 1000, 1, 1, 1)
-            case .ambient(let u): return (u, 1, 0, 1)
+            case .ambient(let u, _): return (u, 1, 0, 1)
             case .burst(let age, let u0, _, _, _):
                 let a = min(max(age, 0), burst)
                 // Ambient -> burst over the first settleMs, burst -> ambient over the last settleMs.
@@ -55,23 +55,35 @@ extension IncidentMarker {
             })
         }
 
-        /// How far the flames are from the rise's lower tier to the shown tier (1 = the shown tier's).
-        public func flameRiseWeight(_ spec: IncidentMarkerSpec = .standard) -> Double {
-            guard case .burst(let age, _, _, _, let rise?) = self else { return 1 }
-            return min(1, max(0, (age - rise.offset) / (spec.timing.settleMs / 1000)))
+        public var flameBlend: FlameBlend? {
+            switch self {
+            case .ambient(_, let blend), .burst(_, _, _, _, let blend): blend
+            default: nil
+            }
+        }
+
+        /// How far the flames are from the blend's start geometry to the shown tier's (1 = the shown tier's).
+        public func flameBlendWeight(_ spec: IncidentMarkerSpec = .standard) -> Double {
+            guard let blend = flameBlend else { return 1 }
+            return min(1, max(0, (state(spec).u - blend.startU) / (spec.timing.settleMs / 1000)))
         }
     }
 
-    /// A tier rise while a burst was pending or running (major → critical): the flames shown at the event
-    /// were `from`'s, so their geometry (tongue height and width) blends linearly to the shown tier's over
-    /// settleMs from `offset` s after the burst start (before it, if negative). The flicker phase, lean and
-    /// opacity are the shown motion's either way; the topology is the same, so every value is in between.
-    public struct FlameRise: Equatable, Sendable {
-        public var from: Tier
-        public var offset: Double
-        public init(from: Tier, offset: Double) {
-            self.from = from
-            self.offset = offset
+    /// A flame tier change while the marker animates (dev-179): a drop (critical → major), or a rise while a
+    /// burst is pending or running or a blend is still under way. The flames shown at the change were
+    /// `fromTier`'s at `fromMotion` (which may itself be a blend caught part way); that one shape, held,
+    /// crossfades linearly (each tongue's height, lean and width) into the shown tier's live flames over
+    /// settleMs from model time `startU`. Visual only: the tier and its layers apply at the change. The held
+    /// shape does not flicker, so a tongue tip moves steadily from where it was to the new tier's motion
+    /// and does not dither across the cells in between (≤ 2 flashes/s per 8 pt cell, PM dev-179).
+    public struct FlameBlend: Equatable, Sendable {
+        public var fromTier: Tier
+        public var fromMotion: Motion
+        public var startU: Double
+        public init(fromTier: Tier, fromMotion: Motion, startU: Double) {
+            self.fromTier = fromTier
+            self.fromMotion = fromMotion
+            self.startU = startU
         }
     }
 
@@ -186,32 +198,29 @@ extension IncidentMarker {
         let lampAlpha = lerp(lerp(pulseSpec.lamp.alpha[0], pulseSpec.lamp.alpha[1], pulse), 0, ws)
 
         var flames: [[FlameShape]] = []
-        var tongues = spec.tongues(tier, artSide: artSide)
-        if case .burst(_, _, _, _, let rise?) = motion, rise.from < tier {
-            // Flicker and the static term scale with the tongue height, so this is the two tiers' lerp.
-            let from = spec.tongues(rise.from, artSide: artSide), w = motion.flameRiseWeight(spec)
-            if from.count == tongues.count {
-                tongues = zip(from, tongues).map { a, b in
-                    var t = b
-                    t.height = lerp(a.height, b.height, w)
-                    t.halfWidth = lerp(a.halfWidth, b.halfWidth, w)
-                    return t
-                }
-            }
-        }
+        let tongues = spec.tongues(tier, artSide: artSide)
         if !tongues.isEmpty {
             let lean = spec.ambientLeanUnits(artSide: artSide)
-            let bursting: Bool = { if case .burst = motion { return true }; return false }()
+            // Core Animation shows ambient flames linearly between keyframes: the burst and a blend join it there.
+            let onGrid: Bool = { if case .burst = motion { return true }; return motion.flameBlend != nil }()
             for layer in flameLayers(artSide: artSide, spec: spec) {
                 let lag = spec.ambient.flames.nestedPhaseLag[layer.token] ?? 0
                 flames.append(tongues.map { t in
                     let b = flicker(t, time: s.u, set: spec.flames.flicker)
-                    let a = bursting ? ambientFlameOnGrid(t, u: s.u, lag: lag, lean: lean, spec: spec)
+                    let a = onGrid ? ambientFlameOnGrid(t, u: s.u, lag: lag, lean: lean, spec: spec)
                                      : ambientFlame(t, u: s.u, lag: lag, lean: lean, spec: spec)
                     let h = lerp(lerp(b.height, a.height, wb), t.height * spec.static.flameHeightFactor, ws)
                     let leanNow = lerp(lerp(b.lean, a.lean, wb), spec.static.flameLean, ws)
                     return FlameShape(height: h * layer.height, lean: leanNow * layer.height, halfWidth: t.halfWidth * layer.width)
                 })
+            }
+            if let blend = motion.flameBlend, case let w = motion.flameBlendWeight(spec), w < 1 {
+                let held = params(tier: blend.fromTier, artSide: artSide, motion: blend.fromMotion, spec: spec).flames
+                if held.map(\.count) == flames.map(\.count) {
+                    flames = zip(held, flames).map { zip($0, $1).map { a, b in
+                        FlameShape(height: lerp(a.height, b.height, w), lean: lerp(a.lean, b.lean, w), halfWidth: lerp(a.halfWidth, b.halfWidth, w))
+                    } }
+                }
             }
         }
 

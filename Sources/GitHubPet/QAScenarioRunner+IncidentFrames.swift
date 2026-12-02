@@ -300,6 +300,7 @@ enum IncidentMarkerFrames {
         func apply(at t: Double, rise: Tier?? = nil) {
             let markerNow = markerEpoch.addingTimeInterval(t), hostNow = hostEpoch + t
             driver.recompute(shown: tier != nil, visible: true, suppressed: suppressed, now: markerNow)
+            driver.setTier(tier, now: markerNow)
             if let rise { driver.incidentEvent(fromTier: rise, now: markerNow) }
             CATransaction.begin()
             CATransaction.setDisableActions(true)

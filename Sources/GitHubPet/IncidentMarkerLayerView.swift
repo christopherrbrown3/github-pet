@@ -105,13 +105,13 @@ final class IncidentMarkerLayerView: NSView {
         switch motion {
         case .still:
             layers.apply(IncidentMarker.params(tier: tier, artSide: layers.artSide, motion: .still, spec: layers.spec))
-        case .burst(_, let u0, let fading, let offsets, let rise):
-            layers.install(.burst(start: host(driver.burst!.start), u0: u0, fading: fading, fadeOffsets: offsets, flameRise: rise),
+        case .burst(_, let u0, let fading, let offsets, let blend):
+            layers.install(.burst(start: host(driver.burst!.start), u0: u0, fading: fading, fadeOffsets: offsets, flames: blend),
                            now: hostNow, u: u)
         case .entry:
             layers.install(.entry(start: host(driver.entryStart!)), now: hostNow, u: u)
-        case .ambient:
-            layers.install(.ambient, now: hostNow, u: u)
+        case .ambient(_, let blend):
+            layers.install(blend.map { .flameBlend($0) } ?? .ambient, now: hostNow, u: u)
         }
     }
 }

@@ -172,6 +172,7 @@ import Testing
         let H = Self.H, m0 = Date(timeIntervalSinceReferenceDate: 1024), settle = 0.6
         var driver = IncidentMarkerDriver()
         driver.recompute(shown: true, visible: true, suppressed: false, now: m0)
+        driver.setTier(.major, now: m0)
         driver.incidentEvent(fromTier: nil, now: m0)
         let major = IncidentMarkerLayers(tier: .major, artSide: 256, appearance: .light, scale: 2)
         let s1 = Scrub(major)
@@ -183,6 +184,7 @@ import Testing
         s1.at(H + at)
         let flamesBefore = s1.flamePoints(), opacityBefore = opacities(major), angleBefore = s1.angle()
 
+        driver.setTier(.critical, now: m0 + at)
         driver.incidentEvent(fromTier: .major, now: m0 + at)
         let critical = IncidentMarkerLayers(tier: .critical, artSide: 256, appearance: .light, scale: 2)
         let s2 = Scrub(critical)
@@ -207,6 +209,66 @@ import Testing
         #expect(flameHeightGap(plain(settle / 2).blended, plain(settle / 2).critical) > 5, "halfway, short of critical's flames")
         #expect(flameHeightGap(plain(settle + 0.2).blended, plain(settle + 0.2).critical) < 1e-9, "critical's flames once blended")
         #expect(critical.animationCount == animations, "the render server plays the blend; nothing is added after the install")
+    }
+
+    /// PM (dev-179): critical → major during a burst (1.3 s) or in ambient (8.13 s, off the grid), then a
+    /// re-escalation mid-blend. The rebuilt tree starts on the flames the old tree was presenting and blends
+    /// to the new tier on the render server (one install each, no timer); the drop starts no burst and keeps
+    /// no smoke; after the blend the flames are the tier's as keyframed.
+    @Test(arguments: [(64.0, 1.3), (256, 1.3), (64, 8.13), (256, 8.13)])
+    func aDropAndAReEscalationBlendFromThePresentedFlames(artSide: Double, at: Double) {
+        let H = Self.H, m0 = Date(timeIntervalSinceReferenceDate: 1024), settle = 0.6
+        var driver = IncidentMarkerDriver()
+        driver.recompute(shown: true, visible: true, suppressed: false, now: m0)
+        driver.setTier(.critical, now: m0)
+        driver.incidentEvent(fromTier: nil, now: m0)
+        func tree(_ tier: IncidentMarker.Tier, at t: Double) -> (IncidentMarkerLayers, Scrub) {
+            let layers = IncidentMarkerLayers(tier: tier, artSide: artSide, appearance: .light, scale: 2)
+            let scrub = Scrub(layers)
+            IncidentMarkerLayerView.play(layers, driver: driver, tier: tier, markerNow: m0 + t, hostNow: H + t)
+            return (layers, scrub)
+        }
+        func opacities(_ layers: IncidentMarkerLayers) -> [Float] {
+            [IncidentMarkerLayers.Group.beacon, .flames, .siren].map { (layers.groups[$0]!.presentation() ?? layers.groups[$0]!).opacity }
+                + [(layers.wedge.presentation() ?? layers.wedge).opacity]
+        }
+        let (critical, s1) = tree(.critical, at: 0)
+        s1.at(H + at)
+        let before = s1.flamePoints(), opacityBefore = opacities(critical)
+
+        let burst = driver.burst
+        driver.setTier(.major, now: m0 + at)
+        #expect(driver.burst == burst, "a drop starts no burst")
+        let (major, s2) = tree(.major, at: at)
+        let animations = major.animationCount
+        s2.at(H + at)
+        #expect(step(before, s2.flamePoints()) < 0.05, "the critical flames shown at \(at) s carry over")
+        for (a, b) in zip(opacityBefore, opacities(major)) { #expect(abs(a - b) < 0.003, "opacity \(a) → \(b) at \(at) s") }
+        #expect(major.groups[.smoke]!.isHidden, "no smoke held after the drop")
+        s2.at(H + at + settle / 2)
+        let model = IncidentMarker.params(tier: .major, artSide: artSide, motion: driver.motion(at: m0 + at + settle / 2, tier: .major)!)
+        #expect(step(s2.flamePoints(), major.paths(model).flatMap { Self.points($0) }) < 0.05, "mid-blend is the model's")
+        // After the blend, on the 0.1 s grid of u: major's flames as keyframed (burst or ambient).
+        let after = ((at + settle + 0.15) / 0.1).rounded(.up) * 0.1 - at
+        s2.at(H + at + after)
+        let plain: IncidentMarker.Motion = switch driver.motion(at: m0 + at + after, tier: .major)! {
+        case .burst(let a, let u0, let f, let o, _): .burst(age: a, u0: u0, fading: f, fadeOffsets: o)
+        case .ambient(let u, _): .ambient(u: u)
+        case let other: other
+        }
+        let settled = IncidentMarker.params(tier: .major, artSide: artSide, motion: plain)
+        #expect(step(s2.flamePoints(), major.paths(settled).flatMap { Self.points($0) }) < 0.05, "major's flames after the blend")
+        #expect(major.animationCount == animations, "the render server plays the blend; nothing is added after the install")
+
+        // Re-escalation mid-blend (an incident event): from the presented mid-blend flames, not major's.
+        s2.at(H + at + 0.3)
+        let midBlend = s2.flamePoints()
+        driver.setTier(.critical, now: m0 + at + 0.3)
+        driver.incidentEvent(fromTier: .major, now: m0 + at + 0.3)
+        let (again, s3) = tree(.critical, at: at + 0.3)
+        s3.at(H + at + 0.3)
+        #expect(step(midBlend, s3.flamePoints()) < 0.05, "re-escalation starts on the shown flames")
+        _ = again
     }
 
     private func flameHeightGap(_ a: IncidentMarker.Params, _ b: IncidentMarker.Params) -> Double {

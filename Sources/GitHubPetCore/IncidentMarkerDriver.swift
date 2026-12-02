@@ -24,7 +24,17 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
     public private(set) var epoch: Date?
     public private(set) var burst: IncidentMarker.Burst?
     public private(set) var entryStart: Date?
+    /// The tier shown (`setTier`), and the last flame tier change that blends (`IncidentMarker.FlameBlend`).
+    public private(set) var tier: IncidentMarker.Tier?
+    public private(set) var flameChange: FlameChange?
     var spec: IncidentMarkerSpec
+
+    /// A flame blend on the marker clock: the flames shown at `start` were `fromTier`'s at `fromMotion`.
+    public struct FlameChange: Equatable, Sendable {
+        public var fromTier: IncidentMarker.Tier
+        public var fromMotion: IncidentMarker.Motion
+        public var start: Date
+    }
 
     public init(spec: IncidentMarkerSpec = .standard) { self.spec = spec }
 
@@ -42,11 +52,13 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
             epoch = nil
             burst = nil
             entryStart = nil
+            flameChange = nil
         case .hidden, .still:
             if epoch == nil { epoch = now }
-            // A burst or entry in progress is cancelled and consumed.
+            // A burst, entry or flame blend in progress is cancelled and consumed.
             burst = nil
             entryStart = nil
+            flameChange = nil
         case .animate:
             if previous == .still {
                 // Suppression ended while visible: the entry, with u re-seated to staticPhaseMs.
@@ -70,9 +82,8 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
     /// An event while a burst is pending or running replaces it with every shown value kept: a pending
     /// burst keeps its prepared start; a running one keeps its burst weight (the timeline is re-seated so
     /// the weight now is unchanged, and the sweep and flicker phase are u either way), the layers it was
-    /// fading in keep their fade, and the layers new to this event fade in from the grid start. A rise from
-    /// a tier with flames (major → critical) keeps the flames shown now and blends them to the new tier's
-    /// geometry from now (`IncidentMarker.FlameRise`); a blend already under way carries over.
+    /// fading in keep their fade, and the layers new to this event fade in from the grid start. The flames'
+    /// geometry is `setTier`'s, called first.
     @discardableResult
     public mutating func incidentEvent(fromTier: IncidentMarker.Tier?, now: Date) -> Bool {
         guard eligibility == .animate else { return false }
@@ -83,25 +94,8 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
         if let old = burst, let age = burstAge(at: now) {
             // Fade in everything either event had not shown yet (nil, nothing shown, is the lowest).
             let from = old.fromTier.flatMap { a in fromTier.map { min(a, $0) } }
-            // Carry the old blend only if the outgoing tier was displaying it.
-            var flamesFrom = old.flamesFrom, blendStart = old.flamesBlendStart
-            let blending = if let fromTier, let flamesFrom, let blendStart {
-                fromTier > flamesFrom && now.timeIntervalSince(blendStart) < spec.timing.settleMs / 1000
-            } else {
-                false
-            }
-            if !blending {
-                if let fromTier, spec.layers(fromTier).flames != nil {
-                    flamesFrom = fromTier
-                    blendStart = now
-                } else {
-                    flamesFrom = nil
-                    blendStart = nil
-                }
-            }
             if age < 0 {
-                burst = IncidentMarker.Burst(start: old.start, fromTier: from, fades: old.fades,
-                                             flamesFrom: flamesFrom, flamesBlendStart: blendStart)
+                burst = IncidentMarker.Burst(start: old.start, fromTier: from, fades: old.fades)
             } else {
                 let weight = IncidentMarker.Motion.burst(age: age, u0: 0, fading: []).state(spec).ambientWeight
                 var fades: [IncidentMarker.Layer: Date] = [:]
@@ -110,13 +104,49 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
                     fades[layer] = shown.contains(layer) ? old.fades[layer] ?? old.start : gridStart
                 }
                 burst = IncidentMarker.Burst(start: now.addingTimeInterval(-spec.timing.settleMs / 1000 * (1 - weight)),
-                                             fromTier: from, fades: fades, flamesFrom: flamesFrom, flamesBlendStart: blendStart)
+                                             fromTier: from, fades: fades)
             }
         } else {
             burst = IncidentMarker.Burst(start: gridStart, fromTier: fromTier)
         }
         entryStart = nil
         return true
+    }
+
+    /// The tier the marker shows, set on every change before an incident event for it. The tier and its
+    /// layers apply at once (a drop removes smoke at once, and no change starts a burst); only the flame
+    /// geometry may blend, visually, from exactly what shows now to the new tier's over settleMs, while
+    /// `animate` holds and both tiers have flames:
+    /// - a drop (critical → major) always blends;
+    /// - a rise blends while a burst is pending or running or a blend is still under way (re-escalation),
+    ///   else it shows the new tier at once, as a silent rise from ambient always has.
+    /// No timer: the blend is keyframed once and ends by itself.
+    public mutating func setTier(_ next: IncidentMarker.Tier?, now: Date) {
+        let previous = tier
+        defer { tier = next }
+        guard let previous, let next, previous != next else {
+            if next == nil { flameChange = nil }
+            return
+        }
+        let settle = spec.timing.settleMs / 1000
+        let blending = flameChange.map { now.timeIntervalSince($0.start) < settle } ?? false
+        let entering = entryStart.map { now.timeIntervalSince($0) < settle } ?? false
+        guard eligibility == .animate, !entering, spec.layers(previous).flames != nil, spec.layers(next).flames != nil,
+              next < previous || blending || burstAge(at: now) != nil else {
+            flameChange = nil
+            return
+        }
+        guard var shown = motion(at: now, tier: previous) else { return }
+        // Plain ambient as Core Animation shows it (keyframes on the 0.1 s grid): the burst's ambient term.
+        if case .ambient(let u, nil) = shown { shown = .burst(age: spec.timing.burstMs / 1000, u0: u - spec.timing.burstMs / 1000, fading: []) }
+        flameChange = FlameChange(fromTier: previous, fromMotion: shown, start: now)
+    }
+
+    /// The running flame blend in model time, for `tier` (the tier shown), or nil.
+    func flameBlend(at date: Date, tier: IncidentMarker.Tier) -> IncidentMarker.FlameBlend? {
+        guard tier == self.tier, let change = flameChange, let epoch,
+              date.timeIntervalSince(change.start) < spec.timing.settleMs / 1000 else { return nil }
+        return IncidentMarker.FlameBlend(fromTier: change.fromTier, fromMotion: change.fromMotion, startU: change.start.timeIntervalSince(epoch))
     }
 
     /// The least time between an event and its burst's first frame (one ambient keyframe).
@@ -140,17 +170,14 @@ public struct IncidentMarkerDriver: Equatable, Sendable {
                     offsets[layer] = fade.timeIntervalSince(burst.start)
                 }
             }
-            // Only a rise blends: after a drop the lower tier's flames show at once.
-            let rise = burst.flamesFrom.flatMap { from in
-                burst.flamesBlendStart.map { IncidentMarker.FlameRise(from: from, offset: $0.timeIntervalSince(burst.start)) }
-            }.flatMap { $0.from < tier ? $0 : nil }
-            return .burst(age: age, u0: burst.start.timeIntervalSince(epoch), fading: fading, fadeOffsets: offsets, flameRise: rise)
+            return .burst(age: age, u0: burst.start.timeIntervalSince(epoch), fading: fading, fadeOffsets: offsets,
+                          flames: flameBlend(at: date, tier: tier))
         }
         if let entryStart {
             let age = date.timeIntervalSince(entryStart)
             if age >= 0, age < spec.timing.settleMs / 1000 { return .entry(age: age) }
         }
-        return .ambient(u: u)
+        return .ambient(u: u, flames: flameBlend(at: date, tier: tier))
     }
 
     /// Seconds into a pending (negative) or running burst, or nil.

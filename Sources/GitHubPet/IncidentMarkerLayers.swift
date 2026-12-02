@@ -283,13 +283,15 @@ final class IncidentMarkerLayers {
     /// What `install` plays.
     enum Playback: Equatable {
         /// A burst that started at host time `start`, at model time u0, fading `fading` (each from
-        /// `start` plus its offset, as in `IncidentMarker.Motion.burst`), and blending the flames from a lower
-        /// tier's geometry after a tier rise replaced a pending or running burst.
+        /// `start` plus its offset, as in `IncidentMarker.Motion.burst`), and blending the flames from the
+        /// geometry shown at a tier change (`IncidentMarker.FlameBlend`).
         case burst(start: CFTimeInterval, u0: Double, fading: Set<IncidentMarker.Layer>, fadeOffsets: [IncidentMarker.Layer: Double] = [:],
-                   flameRise: IncidentMarker.FlameRise? = nil)
+                   flames: IncidentMarker.FlameBlend? = nil)
         /// The static → ambient entry that started at host time `start` (u = staticPhaseMs there).
         case entry(start: CFTimeInterval)
         case ambient
+        /// Ambient with the flames blending from the geometry shown at a tier change.
+        case flameBlend(IncidentMarker.FlameBlend)
     }
 
     /// Removes every animation and installs `playback` at host time `now`, where the model time is `u`: the
@@ -304,33 +306,41 @@ final class IncidentMarkerLayers {
         streamGroup.opacity = 1
         staticGroup.opacity = 0
         let burstS = spec.timing.burstMs / 1000, settleS = spec.timing.settleMs / 1000, fadeInS = spec.timing.fadeInMs / 1000
-        let fps = spec.timing.fps
+        let fps = spec.timing.fps, settle = spec.timing.settleMs / 1000
         func samples(_ length: Double) -> [Double] { (0...Int((length * fps).rounded())).map { Double($0) / fps } }
+        /// Sorted, deduplicated sample instants within a0...end.
+        func instants(_ all: [Double], from a0: Double, to end: Double) -> [Double] {
+            var result: [Double] = []
+            for age in all.sorted() where age >= a0 - 1e-9 && age <= end + 1e-9 {
+                if let last = result.last, age - last < 1e-6 { continue }
+                result.append(age)
+            }
+            return result
+        }
 
         switch playback {
-        case .burst(let t0, let u0, let fading, let offsets, let rise) where now < t0 + burstS:
+        case .burst(let t0, let u0, let fading, let offsets, let blend) where now < t0 + burstS:
             func params(_ age: Double) -> IncidentMarker.Params {
-                IncidentMarker.params(tier: tier, artSide: artSide, motion: .burst(age: age, u0: u0, fading: fading, flameRise: rise), spec: spec)
+                IncidentMarker.params(tier: tier, artSide: artSide, motion: .burst(age: age, u0: u0, fading: fading, flames: blend), spec: spec)
             }
             let p = samples(burstS).map(params)
             // A pending burst (prepared ahead of its start): ambient plays until it starts.
-            if now < t0 { addAmbient(startHost: now, u: u, parts: rise == nil ? [.beaconAlpha, .flames] : [.beaconAlpha], key: "pending") }
+            if now < t0 { addAmbient(startHost: now, u: u, parts: blend == nil ? [.beaconAlpha, .flames] : [.beaconAlpha], key: "pending") }
             add(keyframes("opacity", p.map { $0.beaconAlpha }, duration: burstS, repeating: false, fps: 30),
                 to: wedge, key: "burst.opacity", startHost: t0, phase: 0)
-            if let rise {
-                // Flames after a tier rise: one animation from the event (before the burst, if pending) on the
-                // burst's grid plus the event itself, so the lower tier's geometry shows exactly there.
-                let a0 = min(0, rise.offset)
+            var flamesEnd = burstS
+            if let blend {
+                // Flames after a tier change: one animation from the change (before the burst, if pending) on the
+                // burst's grid plus the change and the blend's end, so the shown geometry is kept exactly at the
+                // change. A blend that outlasts the burst runs on, with the burst's ambient values, to its end.
+                let offset = blend.startU - u0, a0 = min(0, offset)
+                flamesEnd = max(burstS, offset + settle)
                 let before: [Double] = samples(-a0).map { a0 + $0 }.filter { $0 < -1e-9 }
-                var ages: [Double] = []
-                for age in (before + samples(burstS) + [rise.offset]).sorted() where age >= a0 && age <= burstS {
-                    if let last = ages.last, age - last < 1e-6 { continue }
-                    ages.append(age)
-                }
+                let ages = instants(before + samples(flamesEnd) + [offset, offset + settle], from: a0, to: flamesEnd)
                 let paths = ages.map { self.paths(params($0)) }
-                let keyTimes = ages.map { ($0 - a0) / (burstS - a0) }
+                let keyTimes = ages.map { ($0 - a0) / (flamesEnd - a0) }
                 for (index, shape) in flames.enumerated() {
-                    add(keyframes("path", paths.map { $0[index] }, duration: burstS - a0, repeating: false, fps: 30, keyTimes: keyTimes),
+                    add(keyframes("path", paths.map { $0[index] }, duration: flamesEnd - a0, repeating: false, fps: 30, keyTimes: keyTimes),
                         to: shape, key: "burst.path", startHost: t0 + a0, phase: 0)
                 }
             } else {
@@ -350,7 +360,8 @@ final class IncidentMarkerLayers {
             }
             // The sweep angle, glow, lamp and smoke are the same in the burst as in ambient: one animation.
             addAmbient(startHost: now, u: u, parts: [.rotation, .glowAndLamp, .puffs])
-            addAmbient(startHost: t0 + burstS, u: u0 + burstS, parts: [.beaconAlpha, .flames])
+            addAmbient(startHost: t0 + burstS, u: u0 + burstS, parts: [.beaconAlpha])
+            addAmbient(startHost: t0 + flamesEnd, u: u0 + flamesEnd, parts: [.flames])
         case .entry(let e) where now < e + settleS:
             let p = samples(settleS).map { IncidentMarker.params(tier: tier, artSide: artSide, motion: .entry(age: $0), spec: spec) }
             add(keyframes("opacity", p.map { $0.beaconAlpha }, duration: settleS, repeating: false, fps: 30),
@@ -375,6 +386,22 @@ final class IncidentMarkerLayers {
             let staticPhase = spec.ambient.staticPhaseMs / 1000
             addAmbient(startHost: now, u: u, parts: [.rotation, .puffs])
             addAmbient(startHost: e + settleS, u: staticPhase + settleS, parts: [.beaconAlpha, .glowAndLamp, .flames])
+        case .flameBlend(let blend) where u < blend.startU + settle:
+            // Ambient with one path animation over the blend (from the change, on the 30 fps grid from it, on
+            // every ambient keyframe and at its end), then the ambient flames, which it meets with no step.
+            let start = now + (blend.startU - u), step = 1 / spec.ambient.fps
+            let grid = stride(from: (blend.startU / step).rounded(.up), through: ((blend.startU + settle) / step).rounded(.down), by: 1)
+                .map { $0 * step - blend.startU }
+            let ages = instants(samples(settle) + grid + [settle], from: 0, to: settle)
+            let paths = ages.map {
+                self.paths(IncidentMarker.params(tier: tier, artSide: artSide, motion: .ambient(u: blend.startU + $0, flames: blend), spec: spec))
+            }
+            for (index, shape) in flames.enumerated() {
+                add(keyframes("path", paths.map { $0[index] }, duration: settle, repeating: false, fps: 30, keyTimes: ages.map { $0 / settle }),
+                    to: shape, key: "blend.path", startHost: start, phase: 0)
+            }
+            addAmbient(startHost: now, u: u, parts: [.rotation, .beaconAlpha, .glowAndLamp, .puffs])
+            addAmbient(startHost: start + settle, u: blend.startU + settle, parts: [.flames])
         default:
             addAmbient(startHost: now, u: u, parts: [.rotation, .beaconAlpha, .glowAndLamp, .flames, .puffs])
         }

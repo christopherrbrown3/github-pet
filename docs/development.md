@@ -209,9 +209,16 @@ missing, empty or invalid `AppIcon.icns`, a wrong `CFBundleIconFile` and `LSUIEl
   were not showing before (all of them for a first incident; flames on minor → major; smoke on
   major → critical). The first and last 600 ms blend parameters from and to ambient, so a burst
   starts and ends on ambient as Core Animation shows it (the 0.1 s keyframe grid, so a tier rise at
-  any phase has no step). A major → critical rise while a burst is pending or running keeps the major
-  flames shown at the event and blends their tongue height and width to critical's over 600 ms, in
-  the same keyframes (`IncidentMarker.FlameRise`; phase, lean and opacity unchanged). Under suppression the marker shows its static frame as explicit model
+  any phase has no step). Tier changes reach the driver through `setTier`; the tier and its layers
+  apply at once (a drop removes the smoke at once and starts no burst). While `animate` holds, the
+  flame shape alone may blend, visually: the shape shown at the change (a tier's, or a blend caught
+  part way) is held and crossfades into the new tier's live flames over 600 ms
+  (`IncidentMarker.FlameBlend`; opacity unchanged; one install, no timer). Held, it does not flicker,
+  so a tongue tip moves steadily instead of dithering across the cells in between (a blend of tongue
+  geometry under the live flicker measured red 3/s at 256 pt 2x dark). A critical → major drop always blends, and a
+  major → critical rise does while a burst is pending or running or a blend is under way (a
+  re-escalation). A silent rise from steady ambient still shows the new tier at once. The blend
+  keeps the 256 pt light drop and re-escalation within 2 flashes/s per 8 pt cell (PM, dev-179). Under suppression the marker shows its static frame as explicit model
   values with no animations; when suppression ends a 600 ms entry eases from the static frame into
   ambient. Hidden or occluded: no animations at all; reveal resumes ambient at the current model time.
 - Rendering: the live marker is a Core Animation layer tree (`IncidentMarkerLayers` in
