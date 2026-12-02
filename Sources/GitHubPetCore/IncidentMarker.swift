@@ -55,29 +55,21 @@ public struct IncidentMarker: Equatable, Sendable {
         case beaconSweep, smoke, flames, siren
     }
 
-    /// One burst: when it started, and the tier the marker showed before it (nil: none), so only
-    /// layers that were not visible fade in and nothing already shown blinks out.
+    /// One burst: when it started (marker clock), and the tier the marker showed before it (nil: none), so
+    /// only layers that were not visible fade in and nothing already shown blinks out.
     public struct Burst: Equatable, Sendable {
+        /// The burst's timeline: ambient → burst over the first settleMs, back over the last.
         public var start: Date
         public var fromTier: Tier?
+        /// Fade-in starts that differ from `start`: a burst that replaced a running one keeps the fade of
+        /// the layers that one was fading in and fades the layers new to it in from their own start.
+        public var fades: [Layer: Date]
 
-        public init(start: Date, fromTier: Tier?) {
+        public init(start: Date, fromTier: Tier?, fades: [Layer: Date] = [:]) {
             self.start = start
             self.fromTier = fromTier
+            self.fades = fades
         }
-    }
-
-    /// What to draw at an instant: the burst time (nil for the static frame), how far the settle has
-    /// crossfaded toward the static frame (1 = static), and each layer's fade-in opacity.
-    public struct Phase: Equatable, Sendable {
-        public var time: TimeInterval?
-        public var staticWeight: Double
-        public var fading: Set<Layer>
-        public var envelope: Double
-
-        public static let still = Phase(time: nil, staticWeight: 1, fading: [], envelope: 1)
-
-        public func opacity(_ layer: Layer) -> Double { fading.contains(layer) ? envelope : 1 }
     }
 
     public static func layers(_ tier: Tier?, spec: IncidentMarkerSpec = .standard) -> Set<Layer> {
@@ -91,31 +83,8 @@ public struct IncidentMarker: Equatable, Sendable {
         return layers
     }
 
-    /// Length of the animated burst; the rest of the time the marker holds its static frame.
+    /// Length of a burst; afterwards the marker runs its ambient loop (#179).
     public static var burstDuration: TimeInterval { IncidentMarkerSpec.standard.timing.burstMs / 1000 }
-
-    /// The burst at `now`. A burst starts with a #11 incident event (a new incident, or a known one
-    /// reaching a higher tier), which baseline and reconnect never produce, so those stay static.
-    /// Reduce Motion, quiet hours and snooze draw the static frame at once (the marker stays
-    /// visible). The first `fadeInMs` fades in, by opacity only, the layers not shown before the
-    /// burst; the last `settleMs` crossfades to the static frame.
-    public func phase(now: Date, burst: Burst?, reducedMotion: Bool, alertsAllowed: Bool,
-                      spec: IncidentMarkerSpec = .standard) -> Phase {
-        guard let burst, !reducedMotion, alertsAllowed else { return .still }
-        let elapsed = now.timeIntervalSince(burst.start)
-        let duration = spec.timing.burstMs / 1000, fadeIn = spec.timing.fadeInMs / 1000, settle = spec.timing.settleMs / 1000
-        guard elapsed >= 0, elapsed < duration else { return .still }
-        let envelope = elapsed < fadeIn ? Self.ease(elapsed / fadeIn, spec.timing.fadeInCurve) : 1
-        let weight = elapsed > duration - settle ? (elapsed - (duration - settle)) / settle : 0
-        let fading = Self.layers(tier, spec: spec).subtracting(Self.layers(burst.fromTier, spec: spec))
-        return Phase(time: elapsed, staticWeight: min(max(weight, 0), 1), fading: fading, envelope: envelope)
-    }
-
-    /// A burst only lives while the marker shows: once the marker is hidden (failure, stale, loading
-    /// or resolved) the burst ends, so a silent recovery or reopen never resumes an old animation.
-    public static func retained(_ burst: Burst?, marker: IncidentMarker?) -> Burst? {
-        marker == nil ? nil : burst
-    }
 
     /// CSS-style cubic Bezier ease (x1, y1, x2, y2): y for x in 0...1.
     public static func ease(_ x: Double, _ c: [Double]) -> Double {

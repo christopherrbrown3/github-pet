@@ -1,0 +1,573 @@
+#179 flash retune evidence: every-placement probe (render-incident-preview.swift flashprobe), 8 pt cell at every 1 px placement.
+Timelines per run: ambient (Core Animation linear between 10 fps keyframes), ambient held, burst+ambient, entry+ambient.
+Configs: [PROBE_FPS=30 PROBE_STRICT=1] and the margin config [PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] (thresholds 10% lower, off-grid burst).
+Densities: 64@2x, 128@1x, 128@2x, 256@1x, 256@2x; tiers minor/major/critical; light/dark. Design limit 2/s.
+Base: #181 head f95fa64. Baseline = incident-marker.json at f95fa64 (alphaInFraction 0.15); candidate = 0.50.
+
+== candidate (alphaInFraction 0.50): runs over the limit
+(none: all 240 timeline results within 2/s)
+
+== baseline (alphaInFraction 0.15): runs over the limit (first hits shown)
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x ambient: general 3/s red 2/s, 2 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 18.0,66.0 pt (units 36,132) general 3 red 0, turns 0.17 0.33 0.70 0.87 1.00 1.13 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 19.0,66.0 pt (units 38,132) general 3 red 0, turns 0.20 0.33 0.60 0.83 1.00 1.17 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x ambient: general 3/s red 2/s, 4 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 18.0,66.0 pt (units 36,132) general 3 red 0, turns 0.15 0.32 0.67 0.85 0.97 1.13 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 19.0,66.0 pt (units 38,132) general 3 red 0, turns 0.18 0.30 0.58 0.82 0.98 1.17 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 18.0,67.0 pt (units 36,134) general 3 red 0, turns 0.13 0.28 0.62 0.85 0.98 1.12 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x ambient: general 3/s red 2/s, 5 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 18.5,65.5 pt (units 37,131) general 3 red 0, turns 0.20 0.33 0.70 0.87 1.00 1.17 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 19.0,66.0 pt (units 38,132) general 3 red 0, turns 0.20 0.33 0.60 0.83 1.00 1.17 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 18.0,66.5 pt (units 36,133) general 3 red 0, turns 0.17 0.33 0.70 0.87 1.00 1.13 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x ambient: general 3/s red 2/s, 11 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 19.5,65.0 pt (units 39,130) general 3 red 0, turns 0.22 0.33 0.67 0.85 1.00 1.20 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 19.0,65.5 pt (units 38,131) general 3 red 0, turns 0.18 0.32 0.62 0.83 1.00 1.17 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 19.5,65.5 pt (units 39,131) general 3 red 0, turns 0.20 0.30 0.60 0.83 1.00 1.18 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x ambient: general 3/s red 2/s, 38 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 1.93 2.10 2.20 2.50 2.73 2.90 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.37 1.50 1.67 1.90 2.03 2.23 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 236.0,130.0 pt (units 236,130) general 3 red 1, turns 1.33 1.50 1.63 1.90 2.03 2.23 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x ambient held: general 3/s red 2/s, 16 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 236.0,130.0 pt (units 236,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 236.0,131.0 pt (units 236,131) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x burst+ambient: general 3/s red 2/s, 25 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 1.93 2.10 2.20 2.50 2.73 2.90 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 6.17 6.30 6.47 6.70 6.83 7.03 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 236.0,130.0 pt (units 236,130) general 3 red 1, turns 6.13 6.30 6.43 6.70 6.83 7.03 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x entry+ambient: general 3/s red 2/s, 24 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 2.03 2.20 2.30 2.60 2.83 3.00 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.47 1.60 1.77 2.00 2.13 2.33 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 236.0,130.0 pt (units 236,130) general 3 red 1, turns 1.43 1.60 1.73 2.00 2.13 2.33 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x ambient: general 3/s red 2/s, 74 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 202.0,127.0 pt (units 202,127) general 3 red 0, turns 0.70 0.88 1.28 1.45 1.53 1.68 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 4.0,129.0 pt (units 4,129) general 3 red 0, turns 1.90 2.08 2.20 2.48 2.70 2.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 1.92 2.08 2.18 2.48 2.72 2.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x ambient held: general 3/s red 2/s, 28 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 236.0,130.0 pt (units 236,130) general 3 red 1, turns 1.50 1.70 1.90 2.10 2.30 2.40 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 234.0,131.0 pt (units 234,131) general 3 red 1, turns 1.70 1.90 2.10 2.30 2.40 2.60 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x burst+ambient: general 3/s red 2/s, 32 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 44.0,124.0 pt (units 44,124) general 3 red 0, turns 0.90 1.08 1.33 1.63 1.70 1.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 3.0,128.0 pt (units 3,128) general 3 red 0, turns 0.90 1.08 1.17 1.43 1.70 1.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 3.0,129.0 pt (units 3,129) general 3 red 0, turns 0.92 1.08 1.15 1.43 1.72 1.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x entry+ambient: general 3/s red 2/s, 52 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 202.0,127.0 pt (units 202,127) general 3 red 0, turns 0.80 0.98 1.38 1.55 1.63 1.78 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 4.0,129.0 pt (units 4,129) general 3 red 0, turns 2.00 2.18 2.30 2.58 2.80 2.98 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 2.02 2.18 2.28 2.58 2.82 2.98 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x ambient: general 3/s red 2/s, 152 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 1.93 2.10 2.20 2.50 2.73 2.90 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 234.5,130.0 pt (units 234,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.03 2.23 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.37 1.50 1.67 1.90 2.03 2.23 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x ambient held: general 3/s red 2/s, 70 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.5,130.0 pt (units 236,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 236.0,130.0 pt (units 236,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x burst+ambient: general 3/s red 2/s, 100 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,129.5 pt (units 4,130) general 3 red 0, turns 1.93 2.10 2.20 2.50 2.73 2.90 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.5,129.5 pt (units 4,130) general 3 red 0, turns 1.90 2.07 2.20 2.50 2.70 2.87 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 1.93 2.10 2.20 2.50 2.73 2.90 s
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x entry+ambient: general 3/s red 2/s, 94 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 4.0,130.0 pt (units 4,130) general 3 red 0, turns 2.03 2.20 2.30 2.60 2.83 3.00 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 234.5,130.0 pt (units 234,130) general 3 red 1, turns 1.50 1.60 1.80 2.00 2.13 2.33 s
+[PROBE_FPS=30 PROBE_STRICT=1]   cell at 235.0,130.0 pt (units 235,130) general 3 red 1, turns 1.47 1.60 1.77 2.00 2.13 2.33 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x ambient: general 3/s red 2/s, 275 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 3.5,129.0 pt (units 4,129) general 3 red 0, turns 1.92 2.10 2.20 2.48 2.72 2.90 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 4.0,129.0 pt (units 4,129) general 3 red 0, turns 1.90 2.08 2.20 2.48 2.70 2.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 3.5,129.5 pt (units 4,130) general 3 red 0, turns 1.93 2.10 2.18 2.47 2.73 2.90 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x ambient held: general 3/s red 2/s, 116 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 234.5,129.5 pt (units 234,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 235.0,129.5 pt (units 235,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 235.5,129.5 pt (units 236,130) general 3 red 1, turns 1.40 1.50 1.70 1.90 2.10 2.30 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x burst+ambient: general 3/s red 2/s, 119 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 44.0,123.5 pt (units 44,124) general 3 red 0, turns 0.90 1.08 1.33 1.63 1.72 1.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 44.5,123.5 pt (units 44,124) general 3 red 0, turns 0.92 1.10 1.33 1.63 1.72 1.90 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 44.0,124.0 pt (units 44,124) general 3 red 0, turns 0.90 1.08 1.33 1.63 1.70 1.88 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x entry+ambient: general 3/s red 2/s, 193 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 3.5,129.0 pt (units 4,129) general 3 red 0, turns 2.02 2.20 2.30 2.58 2.82 3.00 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 4.0,129.0 pt (units 4,129) general 3 red 0, turns 2.00 2.18 2.30 2.58 2.80 2.98 s
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43]   cell at 3.5,129.5 pt (units 4,130) general 3 red 0, turns 2.03 2.20 2.28 2.57 2.83 3.00 s
+
+== baseline: all timeline results
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x burst+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x burst+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x burst+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x burst+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x burst+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x entry+ambient: general 0/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x entry+ambient: general 0/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x ambient: general 3/s red 2/s, 2 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x ambient: general 3/s red 2/s, 4 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x ambient: general 3/s red 2/s, 5 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x ambient: general 3/s red 2/s, 11 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x ambient: general 3/s red 2/s, 38 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x ambient held: general 3/s red 2/s, 16 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x burst+ambient: general 3/s red 2/s, 25 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x entry+ambient: general 3/s red 2/s, 24 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x ambient: general 3/s red 2/s, 74 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x ambient held: general 3/s red 2/s, 28 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x burst+ambient: general 3/s red 2/s, 32 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x entry+ambient: general 3/s red 2/s, 52 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x ambient: general 3/s red 2/s, 152 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x ambient held: general 3/s red 2/s, 70 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x burst+ambient: general 3/s red 2/s, 100 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x entry+ambient: general 3/s red 2/s, 94 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x ambient: general 3/s red 2/s, 275 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x ambient held: general 3/s red 2/s, 116 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x burst+ambient: general 3/s red 2/s, 119 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x entry+ambient: general 3/s red 2/s, 193 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x ambient: general 0/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x ambient held: general 0/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+
+== candidate: all timeline results
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x burst+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x burst+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x burst+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @1x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @1x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x ambient held: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 light @2x entry+ambient: general 1/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @1x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @1x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 light @2x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x burst+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 light @2x entry+ambient: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x burst+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 64 dark @2x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x burst+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 64 dark @2x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @1x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x ambient held: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @1x entry+ambient: general 0/s red 0/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 128 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 128 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @1x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @1x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] minor 256 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x ambient held: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x burst+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] minor 256 dark @2x entry+ambient: general 0/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 light @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x ambient held: general 1/s red 1/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 64 dark @2x entry+ambient: general 0/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 64 dark @2x entry+ambient: general 0/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @1x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @1x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 128 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 128 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] major 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] major 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 light @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 light @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 64 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 64 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @1x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @1x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 128 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x ambient held: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x burst+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 128 dark @2x entry+ambient: general 1/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @1x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=30 PROBE_STRICT=1] critical 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x ambient held: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x burst+ambient: general 2/s red 2/s, 0 placements over the limit
+[PROBE_FPS=60 PROBE_STRICT=0.9 PROBE_U0=3.43] critical 256 dark @2x entry+ambient: general 2/s red 2/s, 0 placements over the limit

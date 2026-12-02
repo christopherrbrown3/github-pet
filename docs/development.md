@@ -197,27 +197,71 @@ missing, empty or invalid `AppIcon.icns`, a wrong `CFBundleIconFile` and `LSUIEl
 - Escalation parity: a known open incident rising to a tier it has never reached (minor → major,
   minor → critical, major → critical) emits one urgent event; returning to a tier already reached,
   downgrades, reopens and baseline/reconnect stay silent.
-- Each incident event starts a 6 s burst; otherwise, and always under Reduce Motion, quiet hours or
-  snooze, the marker shows its static frame (it stays visible). The first 300 ms fades in, by opacity
-  only, the layers that were not showing before the burst (all of them for a first incident; flames on
-  minor → major; smoke on major → critical), so nothing already visible blinks. The last 600 ms
-  crossfades the parameters (sweep angle and alpha, flame height and lean, smoke puffs) to the static
-  frame.
+- Motion (#179, docs/design/incidents/incident-marker.md): one predicate,
+  `animate = shown AND visible AND NOT suppressed` (`IncidentMarkerDriver`), gates both the burst
+  and the ambient loop. `visible` is the panel ordered in and the mascot shown, occlusion visible,
+  displays and system awake and the user session active (`MarkerVisibilityMonitor`); `suppressed` is
+  effective Reduce Motion (system or app), quiet hours or snooze. Every trigger recomputes it from
+  current state. While it holds the marker runs a 2.4 s ambient loop (10 fps keyframes). Each
+  incident event starts a 6 s burst on the ambient rhythm, only while `animate` holds, on the first
+  ambient keyframe at least 0.1 s ahead (prepared before its first frame, so no fade-in frame is lost); an event that
+  can't play is seen and never replayed. The first 300 ms fades in, by opacity only, the layers that
+  were not showing before (all of them for a first incident; flames on minor → major; smoke on
+  major → critical). The first and last 600 ms blend parameters from and to ambient, so a burst
+  starts and ends on ambient as Core Animation shows it (the 0.1 s keyframe grid, so a tier rise at
+  any phase has no step). Tier changes reach the driver through `setTier`; the tier and its layers
+  apply at once (a drop removes the smoke at once and starts no burst). While `animate` holds, the
+  flame shape alone may blend, visually: the shape shown at the change (a tier's, or a blend caught
+  part way) is held and crossfades into the new tier's live flames over 600 ms
+  (`IncidentMarker.FlameBlend`; opacity unchanged; one install, no timer). Held, it does not flicker,
+  so a tongue tip moves steadily instead of dithering across the cells in between (a blend of tongue
+  geometry under the live flicker measured red 3/s at 256 pt 2x dark). A critical → major drop always blends, and a
+  major → critical rise does while a burst is pending or running or a blend is under way (a
+  re-escalation). A silent rise from steady ambient still shows the new tier at once. The blend
+  keeps the 256 pt light drop and re-escalation within 2 flashes/s per 8 pt cell (PM, dev-179). Under suppression the marker shows its static frame as explicit model
+  values with no animations; when suppression ends a 600 ms entry eases from the static frame into
+  ambient. Hidden or occluded: no animations at all; reveal resumes ambient at the current model time.
+- Rendering: the live marker is a Core Animation layer tree (`IncidentMarkerLayers` in
+  `IncidentMarkerLayerView`, behind the hosting view). Animations are added once per state change and
+  played by the render server, so the marker never redraws or invalidates the SwiftUI scene, not even
+  during the burst. Fixed-date renders (QA renders, render-check) draw the shared model
+  (`IncidentMarker.params`) at the given date with CoreGraphics (`IncidentMarkerView`), never
+  presentation layers.
 - Every layer is clipped to `IncidentMarker.frame(in:)`: the art square below the design keep-out
   (top 64 of 256 units) and below the whole label zone (`MascotLayout.labelRects`, including the
-  count's lowest tracking position) less the minimum gap. render-check rasterises every tier
-  (static and burst frames) against every pose's labels at 64/128/256 and 1×/2×: no shared pixels.
+  count's lowest tracking position) less the minimum gap. render-check rasterises every tier from the
+  live layer tree at fixed model values (static frame, every burst and entry keyframe, an ambient loop
+  and every keyframe midpoint) against every pose's labels at 64/128/256 and 1×/2×: no shared pixels.
 - Hover: a top line `GitHub incident: <name>` (public name, kept in privacy mode; `Demo` prefix for
   fixtures). The full hover previews one item fewer so its size, and placement, is unchanged; the
   compact hover stays at two lines. Menu-bar and mascot label: `…, N items, 1 active GitHub incident`.
   The badge counts actionable items only.
-- Drawing: `IncidentMarkerView` ports design's spec (docs/design/incidents/incident-marker.json,
-  PR #38): beacon sweep, smoke (critical), flames (major/critical) and siren, in the 256-unit art canvas,
+- Drawing: `IncidentMarkerDrawing` ports design's spec (docs/design/incidents/incident-marker.json,
+  PR #38, #180): beacon sweep, smoke (critical), flames (major/critical) and siren, in the 256-unit art canvas,
   upright and ground-anchored, behind the art. Values live in `IncidentMarkerSpec.standard`; the
   drift test decodes the canonical json into the same type and fails on any difference
   (`GITHUB_PET_INCIDENT_SPEC=<path>` checks another copy; a missing file fails the test). The 64 pt size override applies to art below 96 pt.
-- render-check writes `incident-<size>-<tier>-<static|0.05s|1.2s|2.6s>[-dark].png` (72 files) for
-  comparison with design's previews, and checks that no marker pixel lands in the keep-out band.
+- render-check writes `incident-<size>-<tier>-<static|burst-0.05s|burst-1.2s|ambient-0.6s|ambient-1.8s>[-dark].png`
+  (90 files) for comparison with design's previews, and checks that no marker pixel lands in the
+  keep-out band.
+- Native frames for flash checks (QA, dev builds only): the runner action `incident-marker-frames`
+  (`--simulate-monitoring-scope --qa-scenario <incident-marker-frames|path.json> --qa-output <dir>`;
+  keys `skin`, `size`, `appearance`, `tier`, `timeline` (`loop`, `join`, `entry`, `escalation`), each
+  `all` by default, `fps` 10–120 (30), `scale`, `layers` `composite|marker|both`) plays fixed timelines
+  through the driver and the live install path (`IncidentMarkerLayerView.play`, the tree rebuilt on a
+  tier change), freezes layer time and renders the presentation tree at k / fps. There is no screen
+  capture and no permission prompt, and it is refused under the production bundle ID. Timelines: the
+  ambient loop (`--loop` seam, each helmet frame held); a new incident's burst into two loops at three
+  helmet phases; the static → ambient entry; and an off-grid escalation: minor → major, then
+  major → critical mid-burst, a drop to major and a re-escalation. `step-NN-<label>-frames.json` lists
+  each case's frames, fps, panel points, pixels per point and the art origin. The frames are **sampled**
+  Core Animation, not the frames the desktop delivered, which are not measured. A test checks them
+  against the CoreGraphics model at the same instants. The exporter stops if a presentation layer is unavailable.
+  `scripts/incident-marker-frames.py --work <dir> --binary <isolated.app/Contents/MacOS/GitHubPet>`
+  requires the app’s stamped source revision to match the checkout and records its executable SHA-256.
+  It exports every case and runs flash-check.swift (@082a488, area, on composites) and
+  `scripts/incident-marker-flash-cells.swift` (≤ 2/s per 8 pt cell, on marker-only frames, on the
+  design grid and on every cell placement).
 - Demo incident rows are shown but disabled ("No status page"); they open nothing.
 
 ### Settings

@@ -279,6 +279,7 @@ enum QAScenarioRunner {
     /// buttons, Settings toggles/picker). PR B adds its Settings draft/discovery actions here.
     static let actions: [String: Action] = coreActions.merging(settingsActions) { core, _ in core }
         .merging(dismissalActions) { existing, _ in existing }
+        .merging(incidentFrameActions) { existing, _ in existing }
     static let coreActions: [String: Action] = [
         "capture": Action { _ in },
         "account": Action(keys: ["account"], validate: { _ = try $0.account() }) { c in
@@ -491,7 +492,8 @@ enum QAScenarioRunner {
                                                                 "state": $0.state.rawValue, "startedAt": iso($0.startedAt),
                                                                 "endsAt": iso($0.endsAt)] as [String: Any] } ?? NSNull(),
                           "markerBurst": model.markerBurst.map { ["start": iso($0.start), "fromTier": optional($0.fromTier?.rawValue)] as [String: Any] } ?? NSNull(),
-                          "incidentMarker": optional(model.incidentMarker?.tier.rawValue)],
+                          "incidentMarker": optional(model.incidentMarker?.tier.rawValue),
+                          "markerEligibility": model.markerDriver.eligibility.rawValue],
             "service": ["status": model.serviceState.statusText(count: model.serviceIncidents.count),
                         "incidents": model.serviceIncidents.count, "unseenIncidents": model.unseenIncidents.count],
             "monitoringScope": ["identity": identity, "generation": model.monitoringScopeGeneration, "active": scope],
@@ -521,6 +523,7 @@ enum QAScenarioRunner {
 
     static let builtInScenarios: [String: String] = coreScenarios.merging(settingsScenarios) { core, _ in core }
         .merging(dismissalScenarios) { existing, _ in existing }
+        .merging(incidentFrameScenarios) { existing, _ in existing }
     static let coreScenarios: [String: String] = [
         "assignment-reach": #"""
         {"name": "assignment-reach", "steps": [

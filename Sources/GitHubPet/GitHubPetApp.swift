@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var runtime = AppModel.Runtime()
         // Snapshots render the real pack immediately; only a live launch loads it in the background.
         runtime.loadsMascotArtworkAsync = options.snapshotDirectory == nil
+        // A live launch plays the incident marker on host time; snapshots keep their fixed dates (#179).
+        if options.snapshotDirectory == nil { runtime.markerClock = CACurrentMediaTime }
         return runtime
     }())
     private var mascot: MascotWindowController?

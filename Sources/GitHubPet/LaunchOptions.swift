@@ -21,6 +21,13 @@ import GitHubPetCore
 ///   --dump-incident-frames <dir>  #138 dev: what both skins show at every frame while an incident is
 ///                                 active (overlay and helmet counts, contact sheets), then quit
 ///                                 (in-memory preferences; ignored by the production bundle ID)
+///   --incident-fixture <tier>     #179 dev: fixtures start with one incident of this tier (none, minor,
+///                                 major, critical) already active at baseline (ambient, no burst)
+///   --incident-escalate-after <secs>  #179 dev: inject a critical fixture incident after a delay (a burst)
+///   --marker-ready-after <secs>   #179 dev: print one `GITHUBPET_MARKER_READY …` state line after a delay
+///   --hide-mascot | --app-reduce-motion  #179 dev: start with the pet hidden, or app Reduce Motion on
+///                                 (the #179 hooks are for CPU measurement and are ignored by the
+///                                 production bundle ID)
 struct LaunchOptions {
     var defaultsSuite: String?
     var resetSettings = false
@@ -31,6 +38,12 @@ struct LaunchOptions {
     var placeholderClips = false
     var replayClipsEvery: TimeInterval?
     var dumpIncidentFrames: URL?
+    /// #179 CPU measurement: the fixture incident active at baseline ("none" for no incident).
+    var incidentFixture: String?
+    var incidentEscalateAfter: TimeInterval?
+    var markerReadyAfter: TimeInterval?
+    var hideMascot = false
+    var appReduceMotion = false
     var snapshotDirectory: URL?
     /// Explicit opt-in: offline simulated accounts, isolated defaults and manual polling.
     var simulatesMonitoringScope = false
@@ -67,6 +80,12 @@ struct LaunchOptions {
             case "--placeholder-clips": options.placeholderClips = true
             case "--dump-incident-frames":
                 if let dir = iterator.next() { options.dumpIncidentFrames = URL(fileURLWithPath: dir, isDirectory: true) }
+            case "--incident-fixture":
+                options.incidentFixture = iterator.next().flatMap { ["none", "minor", "major", "critical"].contains($0) ? $0 : nil }
+            case "--incident-escalate-after": options.incidentEscalateAfter = iterator.next().flatMap(TimeInterval.init)
+            case "--marker-ready-after": options.markerReadyAfter = iterator.next().flatMap(TimeInterval.init)
+            case "--hide-mascot": options.hideMascot = true
+            case "--app-reduce-motion": options.appReduceMotion = true
             case "--replay-clips":
                 options.replayClipsEvery = iterator.next().flatMap(TimeInterval.init).map { max($0, 2) }
             case "--render-snapshots":
@@ -88,7 +107,14 @@ struct LaunchOptions {
         if bundleIdentifier == Self.productionBundleID {
             options.replayClipsEvery = nil
             options.dumpIncidentFrames = nil
+            options.incidentFixture = nil
+            options.incidentEscalateAfter = nil
+            options.markerReadyAfter = nil
+            options.hideMascot = false
+            options.appReduceMotion = false
         }
+        // The incident fixture is fixture data: it never mixes with a live source.
+        if options.incidentFixture != nil { options.forcedSource = "fixtures" }
         if options.dumpIncidentFrames != nil {
             // Nothing of the user's: fixtures and an in-memory preferences domain.
             options.forcedSource = "fixtures"

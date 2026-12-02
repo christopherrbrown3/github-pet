@@ -83,12 +83,17 @@ private struct WriteGuard {
         let controller = MascotWindowController(model: app)
         defer { controller.panelWindow?.orderOut(nil) }
         let container = try #require(controller.panelWindow?.contentView)
-        let hosting = try #require(container.subviews.first as? PassthroughHostingView<MascotView>)
+        let hosting = try #require(container.subviews.compactMap { $0 as? PassthroughHostingView<MascotView> }.first)
+        // #179: the incident marker's layer view sits behind the art and fills the panel too.
+        let marker = try #require(container.subviews.first as? IncidentMarkerLayerView)
+        #expect(container.subviews.firstIndex(of: marker)! < container.subviews.firstIndex(of: hosting)!)
         #expect(hosting.sizingOptions.isEmpty)
         container.layoutSubtreeIfNeeded()
         let size = app.layout(app.settings.mascotSize).panelSize
         #expect(container.bounds.size == size)
         #expect(hosting.frame == container.bounds)
+        #expect(marker.frame == container.bounds)
+        #expect(marker.hitTest(CGPoint(x: 10, y: 10)) == nil, "clicks and drags reach the container")
     }
 
     /// A popover that macOS dismissed itself (click outside, Esc, a Space change) must not be

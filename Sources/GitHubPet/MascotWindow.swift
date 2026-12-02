@@ -19,10 +19,20 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
     /// the panel's pixel-rounded frame, so repeated resizes don't drift.
     private var groundOnScreen: CGPoint?
     private var cancellables: Set<AnyCancellable> = []
+    /// The live incident marker (#179), behind the hosting view.
+    private var markerView: IncidentMarkerLayerView?
+    private var markerVisibility: MarkerVisibilityMonitor?
 
     init(model: AppModel) {
         self.model = model
         super.init()
+        // Whatever the marker layers show can change only with these; equal inputs install nothing.
+        model.markerDriverChanges.map { _ in () }
+            .merge(with: model.$serviceState.map { _ in () }, model.$serviceIncidents.map { _ in () },
+                   model.$settings.map { _ in () }, model.$mascotArtwork.map { _ in () })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.markerView?.refresh() }
+            .store(in: &cancellables)
         model.$settings
             .map { ($0.mascotVisible, $0.mascotSize, $0.mascotOriginX, $0.mascotOriginY) }
             .removeDuplicates { $0 == $1 }
@@ -51,6 +61,7 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
         guard visible else {
             hideSummary()
             panel?.orderOut(nil)
+            markerVisibility?.recompute()
             return
         }
         let panel = self.panel ?? makePanel()
@@ -78,6 +89,7 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
         groundOnScreen = CGPoint(x: frameOrigin.x + layout.ground.x, y: frameOrigin.y + layout.ground.y)
         panel.setFrame(CGRect(origin: frameOrigin, size: panelSize), display: true)
         panel.orderFrontRegardless()
+        markerVisibility?.recompute()
     }
 
     private func makePanel() -> NSPanel {
@@ -105,6 +117,15 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
         hosting.sizingOptions = []
         hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]
+        // The incident marker plays in its own layers behind the art (#179), never in the SwiftUI scene.
+        let marker = IncidentMarkerLayerView(frame: container.bounds)
+        marker.autoresizingMask = [.width, .height]
+        marker.markerClock = { [weak model] in model?.markerClock() ?? Date() }
+        marker.inputs = { [weak model] in
+            model.map { .init(tier: $0.incidentMarker?.tier, layout: $0.layout($0.settings.mascotSize), driver: $0.markerDriver) }
+        }
+        container.addSubview(marker)
+        markerView = marker
         container.addSubview(hosting)
         container.onClick = openInbox
         // #138 reactions: the Inbox opens first and is never delayed by a poke.
@@ -130,6 +151,9 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
             if inside, let container { self.showSummary(from: container) } else { self.hideSummary() }
         }
         panel.contentView = container
+        markerVisibility = MarkerVisibilityMonitor(panel: panel) { [weak self] visible in
+            self?.model.setMarkerVisible(visible)
+        }
         return panel
     }
 
@@ -154,6 +178,9 @@ final class MascotWindowController: NSObject, NSPopoverDelegate {
         }
         repositionSummaryIfNeeded(force: true)
     }
+
+    /// The live marker layers (render-check probe and QA): nil until the panel exists.
+    var incidentMarkerView: IncidentMarkerLayerView? { markerView }
 
     /// The mascot panel's frame, if it is shown (render-check probe).
     var panelFrame: CGRect? { panel?.isVisible == true ? panel?.frame : nil }
@@ -447,4 +474,53 @@ struct HoverSummaryView: View {
         .padding(10)
         .frame(maxWidth: 320, alignment: .leading)
     }
+}
+
+/// Whether the pet panel can be seen, for the marker predicate (#179, incident-marker.md, Eligibility):
+/// ordered in, occlusion visible, displays and system awake, and the user session active. The non-key
+/// panel and app deactivation don't affect it. Every notification recomputes the whole value from current
+/// state, so an opposite notification alone (a wake, a become-active) never restarts motion.
+@MainActor
+final class MarkerVisibilityMonitor {
+    private weak var panel: NSPanel?
+    private let changed: (Bool) -> Void
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var screensAsleep = false, systemAsleep = false, sessionActive = true
+
+    init(panel: NSPanel, changed: @escaping (Bool) -> Void) {
+        self.panel = panel
+        self.changed = changed
+        let center = NotificationCenter.default, workspace = NSWorkspace.shared.notificationCenter
+        func observe(_ c: NotificationCenter, _ name: Notification.Name, object: AnyObject? = nil,
+                     _ update: @escaping @MainActor (MarkerVisibilityMonitor) -> Void = { _ in }) {
+            observers.append((c, c.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    update(self)
+                    self.recompute()
+                }
+            }))
+        }
+        observe(center, NSWindow.didChangeOcclusionStateNotification, object: panel)
+        observe(center, NSApplication.didChangeScreenParametersNotification)
+        observe(workspace, NSWorkspace.activeSpaceDidChangeNotification)
+        observe(workspace, NSWorkspace.screensDidSleepNotification) { $0.screensAsleep = true }
+        observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.screensAsleep = false }
+        observe(workspace, NSWorkspace.willSleepNotification) { $0.systemAsleep = true }
+        observe(workspace, NSWorkspace.didWakeNotification) { $0.systemAsleep = false }
+        observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.sessionActive = false }
+        observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.sessionActive = true }
+        recompute()
+    }
+
+    deinit {
+        for (center, token) in observers { center.removeObserver(token) }
+    }
+
+    var visible: Bool {
+        guard let panel else { return false }
+        return panel.isVisible && panel.occlusionState.contains(.visible) && !screensAsleep && !systemAsleep && sessionActive
+    }
+
+    func recompute() { changed(visible) }
 }

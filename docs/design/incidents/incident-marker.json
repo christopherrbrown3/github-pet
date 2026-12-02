@@ -1,7 +1,7 @@
 {
   "designSchemaVersion": 1,
   "id": "github-incident-marker",
-  "status": "implementation specification for #37; procedural, drawn natively; not a v1 pack manifest",
+  "status": "implementation specification for #37, ambient motion for #179; procedural, drawn natively; not a v1 pack manifest",
   "canvas": {
     "size": [
       256,
@@ -133,7 +133,7 @@
     ],
     "radius": 120,
     "widthDeg": 36,
-    "periodMs": 1200,
+    "periodMs": 2400,
     "direction": "clockwise",
     "angleConvention": "degrees in canvas space, 0 = +x, positive clockwise (y down)",
     "edgeFeatherDeg": 8,
@@ -260,18 +260,18 @@
       "waveOffset": 0.5,
       "waves": [
         {
-          "periodS": 0.42,
+          "periodS": 0.8,
           "amp": 0.35,
           "phaseMul": 1
         },
         {
-          "periodS": 0.61,
+          "periodS": 1.2,
           "amp": 0.15,
           "phaseMul": 2
         }
       ],
       "leanUnits": 6,
-      "leanPeriodS": 0.9,
+      "leanPeriodS": 2.4,
       "note": "wave = waveOffset + sum(amp*sin(2pi*(t/periodS + phaseMul*phase))); height = h*(heightBase + heightAmp*wave); lean = leanUnits*sin(2pi*(t/leanPeriodS + phase)); shape motion only, no color or alpha change"
     },
     "maxTip": {
@@ -298,8 +298,8 @@
       }
     ],
     "lifeMs": 2400,
-    "countPerEmitter": 4,
-    "staggerMs": 600,
+    "countPerEmitter": 3,
+    "staggerMs": 800,
     "radius": [
       10,
       24
@@ -418,10 +418,10 @@
     "fadeInMs": 300,
     "settleMs": 600,
     "fps": 30,
-    "idleFps": "static marker needs no ticks; redraw only on state, size or appearance change",
+    "idleFps": "#179: outside a burst the marker runs the ambient loop (ambient.fps) while ambient.eligibility.animate holds; the static frame needs no ticks",
     "burstTriggers": [
-      "new unresolved incident id (fresh, confirmed)",
-      "upward tier change of a known open incident: minor->major, minor->critical, major->critical; once per tier reached per incident id"
+      "new unresolved incident id (fresh, confirmed), only while ambient.eligibility.animate holds",
+      "upward tier change of a known open incident: minor->major, minor->critical, major->critical; once per tier reached per incident id, only while ambient.eligibility.animate holds"
     ],
     "silent": [
       "tier drop",
@@ -429,10 +429,11 @@
       "reopen",
       "initial sync / account or scope change baseline",
       "noncomparable reconnect",
-      "unchanged poll"
+      "unchanged poll",
+      "any event while ambient.eligibility.animate is false (recorded as seen; never replayed)"
     ],
-    "settle": "crossfade animated -> static over settleMs",
-    "suppression": "Reduce Motion (system or app), quiet hours, snooze: draw the static frame immediately; mid-burst they cancel the burst and switch to static without a crossfade; the marker stays visible",
+    "settle": "#179: the first settleMs of a burst blends ambient into burst values and the last settleMs blends back, so the burst ends exactly on ambient at the same model time (ambient.join)",
+    "suppression": "Reduce Motion (system or app), quiet hours, snooze: set the static frame's model values and remove animations immediately (disabled actions); mid-burst they cancel and consume the burst; the marker stays visible",
     "gestureInteraction": "the burst does not trigger the #29 mascot gesture and runs independently of it",
     "fadeInCurve": [
       0.2,
@@ -450,12 +451,145 @@
     }
   },
   "static": {
-    "beaconAngleDeg": -100,
+    "beaconAngleDeg": -105,
     "beaconAlpha": 0.34,
     "flameHeightFactor": 0.93,
     "flameLean": 0,
     "sirenGlow": true,
     "smokeAlphaScale": 0.8
+  },
+  "ambient": {
+    "status": "#179: continuous motion while an incident shows and ambient.eligibility.animate holds; the burst, entry, ambient and static frame are one model evaluated at model time u (render-incident-preview.swift params)",
+    "fps": 10,
+    "loopMs": 2400,
+    "clock": "u = seconds of one monotonic host clock (CACurrentMediaTime) since the marker epoch. The epoch is set when the marker first appears for the current incident (a new incident's burst start, or baseline ambient start) and is never reset by a burst, tier change, hide/reveal or poll. Only the static->ambient entry re-seats it, so that u = staticPhaseMs at the entry start. Every ambient period divides loopMs, so ambient(u) == ambient(u + loopMs)",
+    "staticPhaseMs": 2300,
+    "eligibility": {
+      "shown": "fresh, confirmed, unresolved incident (IncidentMarker.current non-nil)",
+      "visible": [
+        "panel ordered in and mascot not hidden",
+        "window.occlusionState contains .visible",
+        "displays awake (screensDidSleep/screensDidWake)",
+        "system awake (willSleep/didWake)",
+        "user session active (NSWorkspace sessionDidResignActive/sessionDidBecomeActive; not NSApp.isActive, not panel key status)"
+      ],
+      "suppressed": "effective Reduce Motion (system OR app) OR quiet hours OR snooze (feature-enabled or legacy stored)",
+      "animate": "shown AND visible AND NOT suppressed; gates burst creation and ambient playback",
+      "showStatic": "shown AND visible AND suppressed",
+      "recomputeOn": [
+        "first attach and every move to a window",
+        "panel order in/out, mascot hide/show",
+        "NSWindow.didChangeOcclusionStateNotification",
+        "NSWorkspace.activeSpaceDidChangeNotification",
+        "NSApplication.didChangeScreenParametersNotification",
+        "screensDidSleep/screensDidWake, willSleep/didWake, sessionDidResignActive/sessionDidBecomeActive",
+        "NSWorkspace.accessibilityDisplayOptionsDidChangeNotification and the app Reduce Motion setting",
+        "quiet-hours start/end boundary (one-shot timer), snooze start/end/expiry",
+        "source changes: poll result, freshness expiry, failure, recovery, resolution, tier change",
+        "size, skin or appearance change (rebuild layers, then recompute)"
+      ],
+      "rule": "recompute the whole predicate from current state on every trigger; an opposite notification alone never authorizes a restart",
+      "onHide": "cancel and consume the burst; remove all marker animations and timers; set static model values with disabled actions",
+      "onReveal": "re-evaluate the source; if still shown, add ambient at the current u; no burst, replay, fade-in or entry",
+      "onSuppress": "in one CATransaction with disabled actions set the static frame's model values, then remove all animations; never rely on a frozen presentation state",
+      "onUnsuppress": "entry (join.staticToAmbient) then ambient"
+    },
+    "beaconSweep": {
+      "periodMs": 2400,
+      "alpha": 0.38,
+      "direction": "clockwise",
+      "startAngleDeg": -90,
+      "note": "angle = startAngleDeg + 360*u/periodMs in every mode (burst, entry, ambient); the burst sweeps at the same rate (beaconSweep.periodMs), only brighter, so the angle never jumps"
+    },
+    "siren": {
+      "pulse": "p = 0.5 + 0.5*cos(radians(sweepAngle - peakAngleDeg)); one pulse per sweep turn, in the burst and in ambient; the static frame keeps siren.glow unchanged",
+      "peakAngleDeg": -90,
+      "glowAlpha": [
+        0.42,
+        0.72
+      ],
+      "glowRadius": [
+        30,
+        38
+      ],
+      "lamp": {
+        "token": "incident.siren.gloss",
+        "center": [
+          28,
+          212
+        ],
+        "radius": 13,
+        "alpha": [
+          0.0,
+          0.3
+        ],
+        "softEdgeStart": 0.2,
+        "clip": "siren.dome",
+        "note": "a radial highlight inside the dome, drawn after the dome gradient and before the gloss ellipse; alpha = lerp(alpha[0], alpha[1], p)"
+      }
+    },
+    "flames": {
+      "heightBase": 0.8,
+      "heightAmp": 0.2,
+      "waveOffset": 0.5,
+      "waves": [
+        {
+          "periodS": 0.8,
+          "amp": 0.3,
+          "phaseMul": 1
+        },
+        {
+          "periodS": 1.2,
+          "amp": 0.2,
+          "phaseMul": 2
+        }
+      ],
+      "leanUnits": 7,
+      "leanPeriodS": 2.4,
+      "nestedPhaseLag": {
+        "incident.flame.outer": 0.0,
+        "incident.flame.mid": 0.12,
+        "incident.flame.core": 0.24
+      },
+      "note": "same formula as flames.flicker with the tongue phase replaced by phase + nestedPhaseLag[token] for that nested layer, so the inner flames move inside the outer one. Peak factor heightBase + heightAmp*(waveOffset + sum|amp|) = 1.0, the same as the burst, so flames.maxTip holds. Shape motion only: colours and alpha stay constant"
+    },
+    "smoke": {
+      "alphaInFraction": 0.5,
+      "note": "the burst's puff stream (lifeMs, staggerMs, countPerEmitter, radius, curve, emitters) runs on into ambient; in the burst and in ambient each puff's alpha rises linearly from 0 over the first alphaInFraction of its life, then follows smoke.alphaScale, so puffs never pop in. #179 flash retune: 0.15 -> 0.5 (the ramp ends at 1.2 s, on the keyframe grid). At 0.15 a puff darkened fast as it left the emitter in the notches between the flank tongues, and light critical measured 3 flashes/s per 8 pt cell at some placements (256 pt; 128 pt at 2x). Puff positions, radii, stagger, life and phase are unchanged; only opacity changes, so keep-out and clearance hold"
+    },
+    "sizeOverrides": {
+      "64": {
+        "leanUnits": 10
+      }
+    },
+    "join": {
+      "burstToAmbient": "the last settleMs of a burst lerps every parameter from its burst value to its ambient value at the same u, weight w = (age - (burstMs - settleMs)) / settleMs; the burst's last keyframe equals ambient(u0 + burstMs) as keyframed (#179 dev: flames lerp between the ambient keyframes on the fixed 1/ambient.fps grid of u, so an off-grid tier rise has no step); no image crossfade, no snap",
+      "staticToAmbient": "when suppression ends while visible: re-seat the epoch so u = staticPhaseMs, then over settleMs lerp beacon alpha, siren glow and lamp, flame height and lean linearly from the static frame to ambient at u; the sweep moves from the static angle at the ambient rate; the static puffs fade out while the stream fades in; the first frame equals the static frame; no fade-in, no burst",
+      "ambientToStatic": "suppression starting: static model values immediately (ambient.eligibility.onSuppress), no crossfade",
+      "hidden": "while not visible: no animations and no timers; on reveal ambient at the current u with no replay, fade-in or entry",
+      "burstTriggers": "unchanged (timing.burstTriggers, timing.silent), gated by ambient.eligibility.animate; silent events land in ambient (or static while suppressed)",
+      "ambientToBurst": "the first settleMs of a burst lerps from ambient at u (as keyframed, see burstToAmbient) to burst values (weight 1 - age/settleMs), so layers already shown on a tier rise do not snap",
+      "entryInterruptedByBurst": "a burst starting during the entry begins its start blend from ambient values; layers still mid-entry may snap by the remaining entry difference (the only allowed snap)"
+    },
+    "accessibility": {
+      "maxFlashesPerS": 2,
+      "rule": "WCAG 2.3.1 general and red flash, design limit maxFlashesPerS (WCAG wcagMaxFlashesPerS). General: opposing relative-luminance changes of at least 0.1 with the darker state below 0.80. Red: opposing changes of at least 20 in 320*max(0, R-G-B) (linear) with one side saturated red (R >= 0.8*(R+G+B)). Measured on the mean linear colour of every flashCellPt x flashCellPt square (half-cell grid) of the marker over the panel background, over the burst and entry at timing.fps and ambient at ambient.fps; at every 1 px placement of the cell (render-incident-preview.swift checkFlashPlacements), so the result does not depend on where the grid sits; and per pixel on full composites by Stream C's flash-check.swift (flash-composites.sh)",
+      "flashCellPt": 8,
+      "wcagMaxFlashesPerS": 3
+    },
+    "cpu": {
+      "budgetOverBeta8IncidentPct": 25,
+      "baselineBuild": "8ef9580 (Beta 8)",
+      "rule": "marker frames, burst included, never re-evaluate or invalidate the SwiftUI mascot scene; see incident-marker.md, CPU plan",
+      "budgetsMInstrPerS": {
+        "minor": 11.0,
+        "major": 10.79,
+        "critical": 10.74,
+        "criticalHidden": 2.97
+      },
+      "budgetSource": "Stream A, research/179-cpu-baseline @948b80f, Beta 8 medians x 1.25 (hidden: <= Beta 8)"
+    },
+    "burstChanges": "#179 retimed the burst to the ambient rhythm: flicker waves 0.8/1.2 s and a 2.4 s lean (was 0.42/0.61 s and 0.9 s), and the sweep turns every 2.4 s (was 1.2 s), only brighter. A faster burst measured 3 flashes/s per 8 pt cell at 256 pt light (design limit 2). Amplitudes are unchanged. The siren pulse, the smoke alpha-in and the start/settle blends apply during the burst"
   },
   "palette": {
     "light": {

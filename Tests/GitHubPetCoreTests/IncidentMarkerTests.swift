@@ -48,64 +48,8 @@ private func incident(_ id: String, _ impact: IncidentImpact = .minor, name: Str
         #expect(mixed?.count == 2)
     }
 
-    private func phase(_ tier: IncidentMarker.Tier, at dt: TimeInterval, from: IncidentMarker.Tier? = nil,
-                       start: Date? = t0, reduced: Bool = false, alerts: Bool = true) -> IncidentMarker.Phase {
-        IncidentMarker(tier: tier, count: 1, lead: incident("a1")).phase(
-            now: t0 + dt, burst: start.map { IncidentMarker.Burst(start: $0, fromTier: from) },
-            reducedMotion: reduced, alertsAllowed: alerts)
-    }
-
-    @Test func burstPlaysSixSecondsThenHoldsStatic() {
-        #expect(phase(.minor, at: 0).time == 0)
-        #expect(phase(.minor, at: 5).time == 5)
-        #expect(phase(.minor, at: 6) == .still)
-        #expect(phase(.minor, at: -1) == .still)
-        #expect(phase(.minor, at: 1, start: nil) == .still)   // baseline or reconnect: no event, static
+    @Test func burstLastsSixSeconds() {
         #expect(IncidentMarker.burstDuration == 6)
-    }
-
-    @Test func staticUnderReduceMotionQuietOrSnooze() {
-        #expect(phase(.critical, at: 1, reduced: true) == .still)
-        #expect(phase(.critical, at: 1, alerts: false) == .still)
-    }
-
-    @Test func newIncidentFadesEveryLayerInByOpacity() {
-        let start = phase(.critical, at: 0)
-        #expect(start.fading == Set(IncidentMarker.Layer.allCases))
-        #expect(start.envelope == 0)
-        for layer in IncidentMarker.Layer.allCases { #expect(start.opacity(layer) == 0) }
-        let mid = phase(.critical, at: 0.15)
-        #expect(mid.envelope > 0 && mid.envelope < 1)
-        #expect(phase(.critical, at: 0.31).envelope == 1)
-        #expect(phase(.critical, at: 2).opacity(.flames) == 1)
-    }
-
-    @Test func tierRiseFadesOnlyNewLayers() {
-        let rise = phase(.major, at: 0.1, from: .minor)
-        #expect(rise.fading == [.flames])
-        #expect(rise.opacity(.siren) == 1 && rise.opacity(.beaconSweep) == 1)
-        #expect(rise.opacity(.flames) < 1)
-        #expect(phase(.critical, at: 0.1, from: .major).fading == [.smoke])
-        #expect(phase(.critical, at: 0.1, from: .minor).fading == [.flames, .smoke])
-        // A new incident while the same tier already shows: nothing blinks.
-        #expect(phase(.major, at: 0, from: .major).fading.isEmpty)
-    }
-
-    @Test func settleCrossfadesToStaticOverTheLastSixHundredMs() {
-        #expect(phase(.major, at: 5.3).staticWeight == 0)
-        #expect(abs(phase(.major, at: 5.7).staticWeight - 0.5) < 1e-6)
-        #expect(phase(.major, at: 5.99).staticWeight > 0.98)
-    }
-
-    @Test func burstEndsWhenTheMarkerIsHidden() {
-        let burst = IncidentMarker.Burst(start: t0, fromTier: nil)
-        let marker = IncidentMarker.current(state: .incidents, incidents: [incident("a1")])
-        #expect(IncidentMarker.retained(burst, marker: marker) == burst)   // unchanged fresh polls keep it
-        // Failure, stale or resolved hide the marker and end the burst, so a silent recovery or a
-        // quick reopen shows the static frame, not the rest of the old animation.
-        for state in [ServiceStatusState.error("x"), .stale, .loading, .operational] {
-            #expect(IncidentMarker.retained(burst, marker: IncidentMarker.current(state: state, incidents: [incident("a1")])) == nil)
-        }
     }
 
     @Test func layersPerTier() {
@@ -219,6 +163,31 @@ private func incident(_ id: String, _ impact: IncidentImpact = .minor, name: Str
         #expect(decoded.timing == IncidentMarkerSpec.standard.timing)
         #expect(decoded.static == IncidentMarkerSpec.standard.static)
         #expect(decoded.sizeOverrides == IncidentMarkerSpec.standard.sizeOverrides)
+        #expect(decoded.beaconSweep == IncidentMarkerSpec.standard.beaconSweep)
+        #expect(decoded.ambient == IncidentMarkerSpec.standard.ambient)
+    }
+
+    /// The drift test bites: changing any transcribed json value (#179's ambient block included) fails it.
+    @Test(arguments: [
+        ("ambient", "fps", 12.0), ("ambient", "staticPhaseMs", 2200.0), ("static", "beaconAngleDeg", -100.0),
+        ("beaconSweep", "periodMs", 1200.0), ("timing", "fps", 60.0), ("smoke", "staggerMs", 600.0),
+    ])
+    func driftTestFailsOnAMutatedJSON(section: String, key: String, value: Double) throws {
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: Self.specURL)) as? [String: Any])
+        var block = try #require(json[section] as? [String: Any])
+        block[key] = value
+        json[section] = block
+        let decoded = try JSONDecoder().decode(IncidentMarkerSpec.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded != IncidentMarkerSpec.standard, "\(section).\(key)")
+        // A nested ambient value too.
+        json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: Self.specURL)) as? [String: Any])
+        var nested = try #require(json["ambient"] as? [String: Any])
+        var flames = try #require(nested["flames"] as? [String: Any])
+        flames["heightAmp"] = 0.25
+        nested["flames"] = flames
+        json["ambient"] = nested
+        #expect(try JSONDecoder().decode(IncidentMarkerSpec.self, from: JSONSerialization.data(withJSONObject: json))
+                != IncidentMarkerSpec.standard)
     }
 
     @Test func everyPaletteTokenIsUsableInBothAppearances() {
