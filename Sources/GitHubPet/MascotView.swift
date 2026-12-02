@@ -14,7 +14,9 @@ struct MascotView: View {
     var badgeOverride: String?
     var drawsArt = true
     var drawsLabels = true
-    /// Incident marker (#37); by default only in full renders, not in single-layer probes.
+    /// Incident marker (#37) for fixed-date renders; by default only in full renders (`renderDate`), not
+    /// in single-layer probes. The live panel never draws it here: `IncidentMarkerLayerView` plays it in
+    /// Core Animation behind this view (#179), so it never redraws the SwiftUI scene.
     var drawsMarker: Bool?
     /// QA runner only: draw one still at this app-clock instant instead of the live timeline,
     /// so the rendered phase matches the recorded scenario clock. Production leaves it nil.
@@ -68,9 +70,9 @@ struct MascotView: View {
     static let fastClipFPS = 60.0
 
     /// Pure, so tests can pin the idle choice: the gesture condition is the one 30 fps always used.
-    static func redraw(pack: Bool, clip: EventClipQueue.Clip?, stage: ClipStage, markerBursting: Bool,
+    static func redraw(pack: Bool, clip: EventClipQueue.Clip?, stage: ClipStage,
                        dozeHasClip: Bool, now: Date, idle: IdleFrameSchedule, fastClips: Bool = false) -> Redraw {
-        if clip != nil || stage.scheduled != nil || stage.dragStart != nil || markerBursting {
+        if clip != nil || stage.scheduled != nil || stage.dragStart != nil {
             return .continuous(fps: fastClips && (clip != nil || stage.scheduled != nil) ? fastClipFPS : gestureFPS)
         }
         let dozing = stage.dozeStart != nil && dozeHasClip
@@ -91,7 +93,6 @@ struct MascotView: View {
             : IdleFrameSchedule(mood: model.mascotState, clockOffset: model.clockOffset,
                                 durationsMs: pack?.manifest.states[MascotState.idle.rawValue]?.durationMs ?? [])
         return Self.redraw(pack: pack != nil, clip: model.activeClip, stage: model.clipStage,
-                           markerBursting: model.markerPhase(at: now, reduced: false).time != nil,
                            dozeHasClip: (packOverride.map { ClipLibrary(pack: $0) } ?? model.clipLibrary).has(.doze),
                            now: now, idle: idle,
                            fastClips: library.hasFastClips)
@@ -111,9 +112,10 @@ struct MascotView: View {
         } ?? 0
         let demo = layout.demoFrame
         return ZStack(alignment: .topLeading) {
-            if let marker = model.incidentMarker, drawsMarker ?? (drawsArt && drawsLabels) {
+            if let marker = model.incidentMarker, let motion = model.markerMotion(at: date),
+               drawsMarker ?? (renderDate != nil && drawsArt && drawsLabels) {
                 IncidentMarkerView(marker: marker, layout: layout,
-                                   phase: model.markerPhase(at: date, reduced: reduced))
+                                   params: IncidentMarker.params(tier: marker.tier, artSide: Double(layout.artSide), motion: motion))
             }
             figure(pose: pose, date: date, reduced: reduced)
                 .frame(width: layout.artSide, height: layout.artSide)

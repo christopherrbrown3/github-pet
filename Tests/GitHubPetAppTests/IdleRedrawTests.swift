@@ -13,8 +13,8 @@ import Testing
     private static let idle = IdleFrameSchedule(mood: .idle, clockOffset: 0, durationsMs: mona)
 
     private func redraw(pack: Bool = true, clip: EventClipQueue.Clip? = nil, stage: ClipStage = .empty,
-                        bursting: Bool = false, dozeHasClip: Bool = false) -> MascotView.Redraw {
-        MascotView.redraw(pack: pack, clip: clip, stage: stage, markerBursting: bursting, dozeHasClip: dozeHasClip,
+                        dozeHasClip: Bool = false) -> MascotView.Redraw {
+        MascotView.redraw(pack: pack, clip: clip, stage: stage, dozeHasClip: dozeHasClip,
                           now: Self.start, idle: Self.idle)
     }
 
@@ -29,7 +29,6 @@ import Testing
         let gesture = MascotView.Redraw.continuous(fps: 30), motion = MascotView.Redraw.continuous(fps: 8)
         #expect(redraw(clip: EventClipQueue.Clip(event: event, startedAt: Self.start)) == gesture)
         #expect(redraw(stage: ClipStage(dragStart: Self.start)) == gesture)
-        #expect(redraw(bursting: true) == gesture)
         #expect(redraw(pack: false) == motion, "the placeholder breathes")
         #expect(redraw(stage: ClipStage(dozeStart: Self.start), dozeHasClip: true) == motion, "doze's Z effects move")
         #expect(redraw(stage: ClipStage(released: (Self.start.addingTimeInterval(-0.05), 4))) == motion, "release spring")
@@ -41,7 +40,7 @@ import Testing
     /// its clips at 60 fps; held poses and other packs keep 30.
     @Test func fastClipsIdleOnFrameChangesAndPlayAt60() {
         func fast(clip: EventClipQueue.Clip? = nil, stage: ClipStage = .empty) -> MascotView.Redraw {
-            MascotView.redraw(pack: true, clip: clip, stage: stage, markerBursting: false, dozeHasClip: false,
+            MascotView.redraw(pack: true, clip: clip, stage: stage, dozeHasClip: false,
                               now: Self.start, idle: Self.idle, fastClips: true)
         }
         #expect(fast() == .idleFrames(Self.idle))
@@ -125,5 +124,32 @@ import Testing
             app.tick()
         }
         #expect(notified == [Self.start.addingTimeInterval(30.25)], "once, on the first tick after the snooze ends")
+    }
+
+    /// #179: the incident marker plays in Core Animation. Its burst, the handoff to ambient and the
+    /// ambient loop never notify SwiftUI views: ticks through a whole burst and into ambient publish nothing.
+    @Test func incidentMarkerNeverNotifiesViewsOnTicks() async {
+        final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1_763_208_001) }
+        let clock = Clock()
+        var options = LaunchOptions.parse(arguments: ["GitHubPet", "--fixtures"], environment: [:])
+        options.userDefaultsOverride = EphemeralDefaults(name: "dev.github-pet.tests.idle-redraw.\(UUID().uuidString)")
+        _ = NSApplication.shared
+        let app = AppModel(options: options, runtime: AppModel.Runtime(now: { clock.now }, systemReducedMotion: { false },
+                                                                      schedulesTimers: false))
+        app.tick()
+        app.injectServiceIncident(.critical)
+        #expect(app.markerBurst != nil, "a new incident bursts while the marker may animate")
+        app.tick()
+        await Task.yield()
+        var notified = 0
+        let observer = app.objectWillChange.sink { _ in notified += 1 }
+        defer { observer.cancel() }
+        for _ in 0..<40 {   // 10 s: the 6 s burst, the handoff and ambient
+            clock.now += 0.25
+            app.tick()
+        }
+        #expect(app.markerBurst == nil)
+        if case .ambient = app.markerMotion(at: clock.now) {} else { Issue.record("expected ambient after the burst") }
+        #expect(notified == 0, "the marker never drives the SwiftUI scene")
     }
 }

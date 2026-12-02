@@ -109,8 +109,53 @@ public struct IncidentMarkerSpec: Decodable, Equatable, Sendable {
     }
 
     public struct Timing: Decodable, Equatable, Sendable {
-        public var burstMs, fadeInMs, settleMs: Double
+        public var burstMs, fadeInMs, settleMs, fps: Double
         public var fadeInCurve: [Double]
+    }
+
+    /// #179: the ambient loop between bursts, and how burst, entry and ambient join.
+    public struct Ambient: Decodable, Equatable, Sendable {
+        public struct Sweep: Decodable, Equatable, Sendable { public var periodMs, alpha, startAngleDeg: Double }
+        public struct Lamp: Decodable, Equatable, Sendable {
+            public var token: String
+            public var center: [Double]
+            public var radius: Double
+            public var alpha: [Double]
+            public var softEdgeStart: Double
+        }
+        public struct Siren: Decodable, Equatable, Sendable {
+            public var peakAngleDeg: Double
+            public var glowAlpha, glowRadius: [Double]
+            public var lamp: Lamp
+        }
+        public struct Flames: Decodable, Equatable, Sendable {
+            public var heightBase, heightAmp, waveOffset: Double
+            public var waves: [IncidentMarkerSpec.Flames.Wave]
+            public var leanUnits, leanPeriodS: Double
+            public var nestedPhaseLag: [String: Double]
+
+            public var flicker: IncidentMarkerSpec.Flames.Flicker {
+                .init(heightBase: heightBase, heightAmp: heightAmp, waveOffset: waveOffset, waves: waves,
+                      leanUnits: leanUnits, leanPeriodS: leanPeriodS)
+            }
+        }
+        public struct Smoke: Decodable, Equatable, Sendable { public var alphaInFraction: Double }
+        public struct SizeOverride: Decodable, Equatable, Sendable { public var leanUnits: Double }
+        public struct Accessibility: Decodable, Equatable, Sendable {
+            public var maxFlashesPerS, flashCellPt, wcagMaxFlashesPerS: Double
+        }
+        public struct CPU: Decodable, Equatable, Sendable {
+            public var budgetOverBeta8IncidentPct: Double
+            public var budgetsMInstrPerS: [String: Double]
+        }
+        public var fps, loopMs, staticPhaseMs: Double
+        public var beaconSweep: Sweep
+        public var siren: Siren
+        public var flames: Flames
+        public var smoke: Smoke
+        public var sizeOverrides: [String: SizeOverride]
+        public var accessibility: Accessibility
+        public var cpu: CPU
     }
 
     public struct Static: Decodable, Equatable, Sendable {
@@ -143,6 +188,7 @@ public struct IncidentMarkerSpec: Decodable, Equatable, Sendable {
     public var sizeOverrides: [String: SizeOverride]
     public var timing: Timing
     public var `static`: Static
+    public var ambient: Ambient
     public var palette: Palette
 
     public func layers(_ tier: IncidentMarker.Tier) -> TierLayers {
@@ -162,10 +208,15 @@ public struct IncidentMarkerSpec: Decodable, Equatable, Sendable {
         default: return []
         }
     }
+
+    /// Ambient flame lean in canvas units at this art size (larger at 64 pt).
+    public func ambientLeanUnits(artSide: Double) -> Double {
+        (artSide < 96 ? ambient.sizeOverrides["64"]?.leanUnits : nil) ?? ambient.flames.leanUnits
+    }
 }
 
 extension IncidentMarkerSpec {
-    // Transcribed from docs/design/incidents/incident-marker.json at e0ace80 (PR #38).
+    // Transcribed from docs/design/incidents/incident-marker.json at e0ace80 (PR #38); #179 at 0ef1789 (PR #180).
     public static let standard = IncidentMarkerSpec(
         keepOut: KeepOut(topBandMaxY: 64, labelMarginPt: 2),
         tiers: [
@@ -179,7 +230,7 @@ extension IncidentMarkerSpec {
             gloss: .init(ellipse: .init(cx: 22, cy: 214, rx: 3.5, ry: 7)),
             outline: .init(widthUnits: 2.5, minWidthPt: 1),
             glow: .init(center: [28, 214], radius: 34, alpha: 0.6)),
-        beaconSweep: BeaconSweep(center: [28, 214], radius: 120, widthDeg: 36, periodMs: 1200, edgeFeatherDeg: 8,
+        beaconSweep: BeaconSweep(center: [28, 214], radius: 120, widthDeg: 36, periodMs: 2400, edgeFeatherDeg: 8,
                                  alpha: 0.42),
         flames: Flames(
             baseY: 246,
@@ -195,13 +246,13 @@ extension IncidentMarkerSpec {
                        .init(cx: 98, halfWidth: 28, height: 90, phase: 0.71), .init(cx: 158, halfWidth: 28, height: 90, phase: 0.19),
                        .init(cx: 202, halfWidth: 20, height: 116, phase: 0.58), .init(cx: 232, halfWidth: 24, height: 158, phase: 0.83)],
             flicker: .init(heightBase: 0.86, heightAmp: 0.14, waveOffset: 0.5,
-                           waves: [.init(periodS: 0.42, amp: 0.35, phaseMul: 1), .init(periodS: 0.61, amp: 0.15, phaseMul: 2)],
-                           leanUnits: 6, leanPeriodS: 0.9),
+                           waves: [.init(periodS: 0.8, amp: 0.35, phaseMul: 1), .init(periodS: 1.2, amp: 0.15, phaseMul: 2)],
+                           leanUnits: 6, leanPeriodS: 2.4),
             maxTip: .init(majorMinY: 142, criticalMinY: 88)),
         smoke: Smoke(
             color: "incident.smoke",
             emitters: [.init(x: 34, y: 160, dx: -10, dy: -66, phase: 0.0), .init(x: 222, y: 160, dx: 10, dy: -66, phase: 0.5)],
-            lifeMs: 2400, countPerEmitter: 4, staggerMs: 600, radius: [10, 24],
+            lifeMs: 2400, countPerEmitter: 3, staggerMs: 800, radius: [10, 24],
             curve: .init(motion: [0.2, 0.8, 0.2, 1]),
             static: [.init(cx: 34, cy: 130, r: 17), .init(cx: 24, cy: 100, r: 20),
                      .init(cx: 222, cy: 130, r: 17), .init(cx: 232, cy: 100, r: 20)],
@@ -219,9 +270,24 @@ extension IncidentMarkerSpec {
                 nestedScaleTokens: ["incident.flame.outer", "incident.flame.core"],
                 smokeMinRadius: 12, smokeCountPerEmitter: 3),
         ],
-        timing: Timing(burstMs: 6000, fadeInMs: 300, settleMs: 600, fadeInCurve: [0.2, 0.8, 0.2, 1]),
-        static: Static(beaconAngleDeg: -100, beaconAlpha: 0.34, flameHeightFactor: 0.93, flameLean: 0,
+        timing: Timing(burstMs: 6000, fadeInMs: 300, settleMs: 600, fps: 30, fadeInCurve: [0.2, 0.8, 0.2, 1]),
+        static: Static(beaconAngleDeg: -105, beaconAlpha: 0.34, flameHeightFactor: 0.93, flameLean: 0,
                        smokeAlphaScale: 0.8, sirenGlow: true),
+        ambient: Ambient(
+            fps: 10, loopMs: 2400, staticPhaseMs: 2300,
+            beaconSweep: .init(periodMs: 2400, alpha: 0.38, startAngleDeg: -90),
+            siren: .init(peakAngleDeg: -90, glowAlpha: [0.42, 0.72], glowRadius: [30, 38],
+                         lamp: .init(token: "incident.siren.gloss", center: [28, 212], radius: 13, alpha: [0.0, 0.3],
+                                     softEdgeStart: 0.2)),
+            flames: .init(heightBase: 0.8, heightAmp: 0.2, waveOffset: 0.5,
+                          waves: [.init(periodS: 0.8, amp: 0.3, phaseMul: 1), .init(periodS: 1.2, amp: 0.2, phaseMul: 2)],
+                          leanUnits: 7, leanPeriodS: 2.4,
+                          nestedPhaseLag: ["incident.flame.outer": 0.0, "incident.flame.mid": 0.12, "incident.flame.core": 0.24]),
+            smoke: .init(alphaInFraction: 0.15),
+            sizeOverrides: ["64": .init(leanUnits: 10)],
+            accessibility: .init(maxFlashesPerS: 2, flashCellPt: 8, wcagMaxFlashesPerS: 3),
+            cpu: .init(budgetOverBeta8IncidentPct: 25,
+                       budgetsMInstrPerS: ["minor": 11.0, "major": 10.79, "critical": 10.74, "criticalHidden": 2.97])),
         palette: Palette(
             light: ["incident.flame.outer": .init(hex: "#E5482B", alpha: 1.0), "incident.flame.mid": .init(hex: "#FF8A00", alpha: 1.0),
                     "incident.flame.core": .init(hex: "#FFD23F", alpha: 1.0), "incident.flame.rim": .init(hex: "#B3261E", alpha: 1.0),

@@ -106,6 +106,8 @@ visible     = panel ordered in and the mascot not hidden
               AND user session active (NSWorkspace session, not NSApp.isActive and not the panel's key status)
 suppressed  = effective Reduce Motion (system OR app) OR quiet hours OR snooze (feature-enabled snooze or legacy stored snooze)
 
+(dev-179: the app uses the effective values, as for every other animation: a snooze or quiet hours hidden by the build (#95, #107) never suppresses, whatever is stored. Open for PM: whether a legacy stored snooze with the feature hidden should suppress the marker only.)
+
 animate     = shown AND visible AND NOT suppressed
 showStatic  = shown AND visible AND suppressed
 ```
@@ -152,9 +154,10 @@ There is one model time `u`, in seconds, per marker. Every frame of every mode i
 
 - **Length:** 6 s, with 30 fps keyframes from the burst start `u0`:
   - a 300 ms opacity fade-in from 0, eased with `cubic-bezier(0.2,0.8,0.2,1)`. Flame heights are not scaled. For a new incident every layer fades in, including the siren. On a tier rise only the newly added layers fade in. Layers already shown stay fully opaque, so the siren never blinks out;
-  - **start blend:** over the first 600 ms every parameter is interpolated from its ambient value at `u` to its burst value. So a tier rise from ambient doesn't snap the layers already shown;
+  - **start blend:** over the first 600 ms every parameter is interpolated from its ambient value at `u` to its burst value. So a tier rise from ambient doesn't snap the layers already shown. "Ambient" here is ambient as Core Animation shows it: for the flames, the linear interpolation between the ambient keyframes on the fixed 0.1 s grid of `u` (see the settle);
   - full burst motion;
-  - **settle:** over the last 600 ms every parameter is interpolated back to its ambient value. At 6 s the burst equals `ambient(u0 + 6 s)` exactly. The preview tool checks this pixel for pixel.
+  - **settle:** over the last 600 ms every parameter is interpolated back to its ambient value. At 6 s the burst equals `ambient(u0 + 6 s)` as keyframed, exactly. The preview tool checks this pixel for pixel.
+  - **Off-grid tier rises (dev-179).** A new incident starts at `u0 = 0`, so its burst starts and ends on the ambient keyframe grid. A tier rise starts at any `u0`. Between two ambient keyframes the exact flame formula and Core Animation's linear interpolation differ by up to about 0.71 canvas units (measured by the route A spike at `u0 = 3.37`, critical, 256). So the burst's ambient term for the flames is the interpolated keyframes, not the formula, and the burst's first and last values equal what the ambient animation shows at that instant. On the grid the two are identical. Unit tests check both joins at off-grid `u0`, and the native tree shows no step across either.
 - **What starts a burst** (only while `animate` is true):
   - first confirmation of a new unresolved incident;
   - any upward tier change of a known open incident: minor→major, minor→critical or major→critical. It plays once per tier reached for that incident id.

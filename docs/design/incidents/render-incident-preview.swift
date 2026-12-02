@@ -186,7 +186,18 @@ func params(tier: String, size: Int, motion: Motion, wrapFrom: Double? = nil) ->
         for layer in flameLayers(size: size) {
             flames.append(tongues(name, size: size).map { t in
                 let b = flicker(t, time: s.u, set: burstSet)
-                let a = flicker(t, time: s.u, set: ambientSet, lag: num(lags[layer["token"] as! String]), leanUnits: ambientLean)
+                let lag = num(lags[layer["token"] as! String])
+                var a = flicker(t, time: s.u, set: ambientSet, lag: lag, leanUnits: ambientLean)
+                // #179 dev: the burst blends from and to ambient as Core Animation shows it, linear between
+                // the keyframes on the fixed 1/ambient.fps grid of u, so a tier rise at an off-grid u0 meets
+                // the ambient animation with no step (it was ~0.71 units). On the grid (a new incident,
+                // u0 = 0) this is the exact formula.
+                if case .burst = motion {
+                    let k = (s.u / ambientFrameS + 1e-9).rounded(.down), f = CGFloat(s.u / ambientFrameS - k)
+                    let a0 = flicker(t, time: k * ambientFrameS, set: ambientSet, lag: lag, leanUnits: ambientLean)
+                    let a1 = flicker(t, time: (k + 1) * ambientFrameS, set: ambientSet, lag: lag, leanUnits: ambientLean)
+                    a = (lerp(a0.height, a1.height, f), lerp(a0.lean, a1.lean, f))
+                }
                 let h = lerp(lerp(b.height, a.height, wb), t.height * num(staticSpec["flameHeightFactor"]), ws)
                 let lean = lerp(lerp(b.lean, a.lean, wb), num(staticSpec["flameLean"]), ws)
                 return FlameShape(height: h * num(layer["height"]), lean: lean * num(layer["height"]))
@@ -765,6 +776,31 @@ func checkJoin() {
     }
 }
 
+// #179 dev: a tier rise at an off-grid u0 starts and ends on ambient as Core Animation shows it (fixed 0.1 s
+// keyframe grid, linear between keyframes): the burst's first and last frames equal those pixels.
+func checkTierRiseSeam() {
+    report += [IncidentTierRise(u0: 3.37), IncidentTierRise(u0: 13.3333)].flatMap { rise in
+        ["major", "critical"].map { tier in
+            func onGrid(_ u: Double) -> Params {
+                let k = (u / ambientFrameS + 1e-9).rounded(.down)
+                return Params.lerp(params(tier: tier, size: 256, motion: .ambient(u: k * ambientFrameS)),
+                                   params(tier: tier, size: 256, motion: .ambient(u: (k + 1) * ambientFrameS)),
+                                   CGFloat(u / ambientFrameS - k))
+            }
+            // On a tier rise the layers already shown stay opaque: compare at full envelope.
+            var first = params(tier: tier, size: 256, motion: .burst(age: 0, u0: rise.u0))
+            first.envelope = 1
+            let start = maxDifference(markerPixels(tier: tier, size: 256, params: first),
+                                      markerPixels(tier: tier, size: 256, params: onGrid(rise.u0)))
+            let end = maxDifference(markerPixels(tier: tier, size: 256, motion: .burst(age: burstS, u0: rise.u0)),
+                                    markerPixels(tier: tier, size: 256, params: onGrid(rise.u0 + burstS)))
+            let pass = start <= 2 && end <= 2
+            return "tier-rise seam @256 \(tier) u0 \(rise.u0): largest channel difference vs keyframed ambient at burst start \(start), end \(end) \(pass ? "PASS" : "FAIL")"
+        }
+    }
+}
+struct IncidentTierRise { var u0: Double }
+
 // WCAG 2.3.1 general and red flash with the design margin. A general transition is a relative-luminance
 // change of at least 0.1 from the last extreme with the darker side below 0.8; a red transition is a change
 // of at least 20 in 320 * max(0, R - G - B) (linear) from the last extreme with either side saturated red
@@ -932,6 +968,7 @@ checkFlameTips()
 checkTiming()
 checkLoopSeam()
 checkJoin()
+checkTierRiseSeam()
 checkFlashes()
 let text = ([
     "Design previews of incident-marker.json drawn with CoreGraphics behind the real incident helmet loop (incident-idle).",

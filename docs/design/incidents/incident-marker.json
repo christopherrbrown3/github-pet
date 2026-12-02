@@ -563,12 +563,12 @@
       }
     },
     "join": {
-      "burstToAmbient": "the last settleMs of a burst lerps every parameter from its burst value to its ambient value at the same u, weight w = (age - (burstMs - settleMs)) / settleMs; the burst's last keyframe equals ambient(u0 + burstMs); no image crossfade, no snap",
+      "burstToAmbient": "the last settleMs of a burst lerps every parameter from its burst value to its ambient value at the same u, weight w = (age - (burstMs - settleMs)) / settleMs; the burst's last keyframe equals ambient(u0 + burstMs) as keyframed (#179 dev: flames lerp between the ambient keyframes on the fixed 1/ambient.fps grid of u, so an off-grid tier rise has no step); no image crossfade, no snap",
       "staticToAmbient": "when suppression ends while visible: re-seat the epoch so u = staticPhaseMs, then over settleMs lerp beacon alpha, siren glow and lamp, flame height and lean linearly from the static frame to ambient at u; the sweep moves from the static angle at the ambient rate; the static puffs fade out while the stream fades in; the first frame equals the static frame; no fade-in, no burst",
       "ambientToStatic": "suppression starting: static model values immediately (ambient.eligibility.onSuppress), no crossfade",
       "hidden": "while not visible: no animations and no timers; on reveal ambient at the current u with no replay, fade-in or entry",
       "burstTriggers": "unchanged (timing.burstTriggers, timing.silent), gated by ambient.eligibility.animate; silent events land in ambient (or static while suppressed)",
-      "ambientToBurst": "the first settleMs of a burst lerps from ambient at u to burst values (weight 1 - age/settleMs), so layers already shown on a tier rise do not snap",
+      "ambientToBurst": "the first settleMs of a burst lerps from ambient at u (as keyframed, see burstToAmbient) to burst values (weight 1 - age/settleMs), so layers already shown on a tier rise do not snap",
       "entryInterruptedByBurst": "a burst starting during the entry begins its start blend from ambient values; layers still mid-entry may snap by the remaining entry difference (the only allowed snap)"
     },
     "accessibility": {

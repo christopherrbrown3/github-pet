@@ -101,7 +101,9 @@ private final class FixtureBudgetClock: @unchecked Sendable {
                 inputs.date.addTimeInterval(elapsed)
                 app.tick()
                 let burst = app.markerBurst, clip = app.activeClip
-                if reduced || elapsed == 8 { #expect(app.markerPhase(at: inputs.date, reduced: reduced) == .still) }
+                // #179: suppressed shows the static frame; after the burst the marker runs its ambient loop.
+                if reduced { #expect(app.markerMotion(at: inputs.date) == .still) }
+                if !reduced && elapsed == 8 { #expect(app.markerMotion(at: inputs.date) == .ambient(u: 8)) }
                 app.simulateScopeApply(false); try await settled(app)
                 #expect(app.unseenIncidents == unseen, "Apply cannot acknowledge incidents")
                 #expect(app.serviceIncidents == incidents)
@@ -110,7 +112,9 @@ private final class FixtureBudgetClock: @unchecked Sendable {
                 #expect(app.showsAlertIcon, "static incident attention survives even without animation")
                 #expect(app.markerBurst == burst)
                 #expect(app.activeClip == clip, "scope Apply cannot restart/clear an incident gesture")
-                if reduced || elapsed == 8 { #expect(app.markerPhase(at: inputs.date, reduced: reduced) == .still) }
+                // #179: suppressed shows the static frame; after the burst the marker runs its ambient loop.
+                if reduced { #expect(app.markerMotion(at: inputs.date) == .still) }
+                if !reduced && elapsed == 8 { #expect(app.markerMotion(at: inputs.date) == .ambient(u: 8)) }
             }
         }
     }

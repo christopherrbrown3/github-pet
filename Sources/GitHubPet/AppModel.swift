@@ -83,18 +83,17 @@ final class AppModel: ObservableObject {
     private(set) var now = Date()
 
     /// What views derive from `now`: the minute (quiet hours start and end on one; also a fallback
-    /// for anything coarser), a snooze ending, and the mascot's redraw choice (marker burst, spring).
+    /// for anything coarser), a snooze ending, and the mascot's redraw choice (spring). The incident
+    /// marker plays in its own Core Animation layers and never drives the SwiftUI scene (#179).
     private struct ClockSignature: Equatable {
         var minute: Double
         var snoozed: Bool
-        var bursting: Bool
         var springing: Bool
     }
 
     private func clockSignature(at date: Date) -> ClockSignature {
         ClockSignature(minute: (date.timeIntervalSinceReferenceDate / 60).rounded(.down),
                        snoozed: settings.isSnoozed(at: date, features: features),
-                       bursting: markerPhase(at: date, reduced: effectiveReducedMotion).time != nil,
                        springing: clipStage.springAngle(at: date) != 0)
     }
     private var publishedClock: ClockSignature?
@@ -104,9 +103,20 @@ final class AppModel: ObservableObject {
     /// Incident IDs announced as new and not yet seen (separate from inbox markers, which are
     /// pruned against inbox snapshots).
     @Published private(set) var unseenIncidents: Set<String> = []
-    /// The incident marker's ~6 s burst (#37): set by an incident event that may animate, cleared
-    /// when snooze, quiet hours or Reduce Motion stop gestures.
-    @Published private(set) var markerBurst: IncidentMarker.Burst?
+    /// The incident marker's eligibility, clock and burst (#179): one predicate,
+    /// `animate = shown AND visible AND NOT suppressed`, recomputed from current state on every trigger.
+    /// Not @Published: the marker's layers subscribe to `markerDriverChanges`, so a marker change never
+    /// invalidates the SwiftUI mascot scene.
+    private(set) var markerDriver = IncidentMarkerDriver() {
+        didSet { markerDriverChanges.send(markerDriver) }
+    }
+    let markerDriverChanges = PassthroughSubject<IncidentMarkerDriver, Never>()
+    /// Whether the pet panel can be seen (ordered in, unoccluded, displays and system awake, session
+    /// active). The mascot window controller owns it; without a panel (tests, QA renders) it stays true.
+    private(set) var markerVisible = true
+    /// The marker's ~6 s burst (#37): set by an incident event while the marker may animate; hiding or
+    /// suppression (Reduce Motion, quiet hours, snooze) cancels and consumes it.
+    var markerBurst: IncidentMarker.Burst? { markerDriver.burstAge(at: clock()) == nil ? nil : markerDriver.burst }
     @Published var settings: PetSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -134,6 +144,8 @@ final class AppModel: ObservableObject {
             // Snooze, quiet hours or Reduce Motion turned on: stop a playing gesture now, not at
             // the next tick. Nothing is re-queued, so turning them off later replays nothing.
             if GestureCancellation.shouldCancel(from: oldValue, to: settings, at: clock(), features: features) { cancelGesture() }
+            // The marker predicate reads Reduce Motion, snooze, quiet hours and mascot visibility (#179).
+            syncMarker(now: clock())
         }
     }
 
@@ -229,13 +241,14 @@ final class AppModel: ObservableObject {
     private var tickTimer: Timer?
     // GitHub Status (#11): fixtures by default; githubstatus.com only with the live source.
     private let serviceMonitor = ServiceStatusMonitor()
-    private let serviceSimulator = ServiceStatusSimulator()
+    private let serviceSimulator: ServiceStatusSimulator
     private let serviceClient: ServiceStatusClient
     private var serviceGenerations = SourceGenerations()
 
     init(options supplied: LaunchOptions, runtime: Runtime = Runtime()) {
         self.runtime = runtime
         var options = supplied
+        serviceSimulator = Self.serviceSimulator(fixture: supplied.incidentFixture, now: runtime.now().addingTimeInterval(supplied.clockOffset))
         // Defense at construction too: programmatic test callers cannot enable simulation
         // while retaining the real defaults domain or selecting a live transport.
         if options.simulatesMonitoringScope {
@@ -285,6 +298,8 @@ final class AppModel: ObservableObject {
         case "gh": loaded.dataSource = .githubCLI
         default: break
         }
+        if options.hideMascot { loaded.mascotVisible = false }
+        if options.appReduceMotion { loaded.reducedMotion = true }
         settings = loaded
         // Snapshot evidence must be deterministic and never contain live data: with the live
         // source selected there, GitHub Status fails at once instead of reaching the network.
@@ -319,6 +334,7 @@ final class AppModel: ObservableObject {
         ) { [weak self] in
             Task { @MainActor in
                 if self?.runtime.systemReducedMotion() == true { self?.cancelGesture() }
+                self?.syncMarker(now: self?.clock() ?? Date())
             }
         }
         // Wake refresh is for normal launches only: snapshot and simulated launches drive every
@@ -331,6 +347,7 @@ final class AppModel: ObservableObject {
         }
         startInitialMascotArtworkLoad()
         switchSource()
+        scheduleMarkerMeasurement(options)
         if let delay = options.injectEventAfter {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.injectEntitlementEvent() }
         }
@@ -466,11 +483,59 @@ final class AppModel: ObservableObject {
     /// Shown only for a fresh, confirmed unresolved incident (#37).
     var incidentMarker: IncidentMarker? { IncidentMarker.current(state: serviceState, incidents: serviceIncidents) }
 
-    /// Seconds into the marker burst at `date`, or nil for the static frame.
-    /// What the marker draws at `date`: static, or a point in its burst.
-    func markerPhase(at date: Date, reduced: Bool) -> IncidentMarker.Phase {
-        incidentMarker?.phase(now: date, burst: markerBurst, reducedMotion: reduced,
-                              alertsAllowed: settings.alertsAllowed(at: date, features: features)) ?? .still
+    /// Motion is suppressed by effective Reduce Motion (system or app), quiet hours or snooze. Hidden
+    /// snooze and quiet hours never suppress (#95, #107), as for every other animation.
+    func markerSuppressed(at date: Date) -> Bool {
+        effectiveReducedMotion || !settings.alertsAllowed(at: date, features: features)
+    }
+
+    /// What the marker shows at `date` (fixed-date renders): the shared model's motion, or the static
+    /// frame while hidden or suppressed; nil when no marker shows.
+    func markerMotion(at date: Date) -> IncidentMarker.Motion? {
+        guard let tier = incidentMarker?.tier else { return nil }
+        return markerDriver.motion(at: date, tier: tier) ?? .still
+    }
+
+    /// The pet panel's visibility changed (window controller): recompute the marker predicate.
+    func setMarkerVisible(_ visible: Bool) {
+        guard visible != markerVisible else { return }
+        markerVisible = visible
+        syncMarker(now: clock())
+    }
+
+    /// #179 CPU measurement fixtures: one incident of `fixture` tier active at baseline, or none.
+    private static func serviceSimulator(fixture: String?, now: Date) -> ServiceStatusSimulator {
+        guard let fixture else { return ServiceStatusSimulator() }
+        let simulator = ServiceStatusSimulator(incidents: [])
+        let impacts: [String: IncidentImpact] = ["minor": .minor, "major": .major, "critical": .critical]
+        if let impact = impacts[fixture] { simulator.injectIncident(impact: impact, now: now) }
+        return simulator
+    }
+
+    /// #179 CPU measurement: an escalation after the warm-up (a major → critical burst) and one state line.
+    private func scheduleMarkerMeasurement(_ options: LaunchOptions) {
+        if let delay = options.incidentEscalateAfter {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.injectServiceIncident(.critical) }
+        }
+        if let delay = options.markerReadyAfter {
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(delay, options.incidentEscalateAfter.map { $0 + 0.05 } ?? 0)) { [weak self] in
+                guard let self else { return }
+                let now = self.clock()
+                print("GITHUBPET_MARKER_READY tier=\(self.incidentMarker?.tier.rawValue ?? "none") "
+                      + "eligibility=\(self.markerDriver.eligibility.rawValue) burst=\(self.markerDriver.burstAge(at: now) != nil) "
+                      + "mascotVisible=\(self.settings.mascotVisible) reducedMotion=\(self.effectiveReducedMotion) pack=\(self.pack != nil)")
+                fflush(stdout)
+            }
+        }
+    }
+
+    /// Recomputes the marker predicate from current state; publishes only a change.
+    private func syncMarker(now date: Date, marker: IncidentMarker?? = nil, event fromTier: IncidentMarker.Tier?? = nil) {
+        var driver = markerDriver
+        driver.recompute(shown: (marker ?? incidentMarker) != nil, visible: markerVisible && settings.mascotVisible,
+                         suppressed: markerSuppressed(at: date), now: date)
+        if let fromTier { driver.incidentEvent(fromTier: fromTier, now: date) }
+        if driver != markerDriver { markerDriver = driver }
     }
 
     var showsAlertIcon: Bool {
@@ -515,7 +580,7 @@ final class AppModel: ObservableObject {
     private func resetServiceStatus() {
         serviceMonitor.reset()
         unseenIncidents.removeAll()
-        markerBurst = nil
+        syncMarker(now: clock(), marker: .some(nil))
     }
 
     func refresh() {
@@ -887,7 +952,6 @@ final class AppModel: ObservableObject {
         if case .incidents = outcome {
             unseenIncidents.formIntersection(serviceMonitor.incidents.map(\.inboxItem.id))
         }
-        let playable = !effectiveReducedMotion && settings.alertsAllowed(at: date, features: features)
         // #138: every incident start (the marker appearing from none) puts the hat on, with the
         // incident's severity; an escalation keeps today's gesture. Without the pack's clip, as today.
         let marker = IncidentMarker.current(state: serviceMonitor.state, incidents: serviceMonitor.incidents)
@@ -900,8 +964,9 @@ final class AppModel: ObservableObject {
         } else if !events.isEmpty {
             noteActivity(at: date)
         }
-        // New incident or a higher tier (#37): one burst; baseline and reconnect produce no events.
-        if playable && !events.isEmpty { markerBurst = IncidentMarker.Burst(start: date, fromTier: shownBefore) }
+        // New incident or a higher tier (#37): one burst, only while the marker may animate (#179);
+        // baseline and reconnect produce no events. An event it can't play is seen, never replayed.
+        syncMarker(now: date, marker: .some(marker), event: events.isEmpty ? nil : .some(shownBefore))
         // The hat comes off with a spray only when the marker was shown at the last fresh reply and
         // this fresh reply says operational. Stale, failed or loading status never plays it.
         if let leadBefore, serviceMonitor.state == .operational, clipLibrary.has(.incidentEnd) {
@@ -1029,7 +1094,7 @@ final class AppModel: ObservableObject {
     private func cancelGesture() {
         clips.clear()
         activeClip = nil
-        markerBurst = nil
+        syncMarker(now: clock())
         // Reduce Motion stops every clip; snooze and quiet hours only the alert-gated ones.
         if effectiveReducedMotion { scheduler.cancel() } else { scheduler.cancelAlertClips() }
         updateClipStage(at: clock())
@@ -1044,7 +1109,6 @@ final class AppModel: ObservableObject {
         serviceMonitor.refreshFreshness(now: date)
         if effectiveReducedMotion || !settings.alertsAllowed(at: date, features: features) {
             clips.clear()
-            if markerBurst != nil { markerBurst = nil } // an equal assignment still notifies views (#166)
         }
         clips.tick(now: date)
         sync(now: date)
@@ -1120,8 +1184,7 @@ final class AppModel: ObservableObject {
         if serviceState != serviceMonitor.state { serviceState = serviceMonitor.state }
         if serviceIncidents != serviceMonitor.incidents { serviceIncidents = serviceMonitor.incidents }
         if serviceLastSuccess != serviceMonitor.lastSuccess { serviceLastSuccess = serviceMonitor.lastSuccess }
-        let burst = IncidentMarker.retained(markerBurst, marker: incidentMarker)
-        if burst != markerBurst { markerBurst = burst }
+        syncMarker(now: date)
         if activeClip != clips.active { activeClip = clips.active }
         scopeEditor.observeActive()
     }
@@ -1597,8 +1660,8 @@ final class AppModel: ObservableObject {
         unseen.removeAll()
         unseenIncidents.removeAll()
         clips.clear()
-        // The re-seeded baseline is static: no burst carries over.
-        markerBurst = nil
+        // The re-seeded baseline is silent: no burst carries over (the marker restarts in ambient).
+        syncMarker(now: clock(), marker: .some(nil))
         refresh()
     }
 
